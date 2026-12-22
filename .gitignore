@@ -1,0 +1,10 @@
+node_modules/
+data/
+*.sqlite*
+*.veu.json
+.tmp/
+*.log
+dist/
+.env*
+.vercel/
+supabase/.temp/

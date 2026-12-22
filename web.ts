@@ -1,0 +1,36 @@
+import {createClient} from '@supabase/supabase-js'
+import {emptyState,change} from './web-state.ts'
+
+const db=createClient('https://huzrpddqbrdmfbarvhvi.supabase.co','sb_publishable_Tr6UQQP-41LcRgt3TcqCSQ_SqKlIxOa')
+const table=()=>db.from('veu_accounts')
+export async function cloud(path:string,method:string,input:any,account:number|string){
+  if(path==='logout'){
+    const {error}=await db.auth.signOut({scope:'local'})
+    if(error)throw error
+    return true
+  }
+  if(path==='login'||path==='register'){
+    const credentials={email:input.name.trim(),password:input.password}
+    const result=path==='register'?await db.auth.signUp({...credentials,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword(credentials)
+    if(result.error)throw Error(result.error.message)
+    if(!result.data.session)throw Error('Confira seu e-mail para confirmar a conta e depois clique em Entrar.')
+  }
+  const {data:{session},error}=await db.auth.getSession()
+  if(error)throw error
+  if(!session&&path==='session')return {first:false}
+  if(!session||account&&session.user.id!==account)throw Error('Sessão alterada. Recarregue a página.')
+  const owner=session.user.id
+  const read=await table().select('version,state').eq('owner',owner).maybeSingle()
+  if(read.error)throw Error(read.error.message)
+  const state=read.data?.state??emptyState()
+  if(['session','login','register'].includes(path))return {id:owner,name:session.user.email,revision:state.revision,library:state.library}
+  if(path==='agents'&&method==='GET')return state.agents
+  const result=change(state,path,method,structuredClone(input))
+  const write=read.data
+    ?table().update({state,version:read.data.version+1}).eq('owner',owner).eq('version',read.data.version)
+    :table().insert({owner,state})
+  const saved=await write.select('version').maybeSingle()
+  if(saved.error&&saved.error.code!=='23505')throw Error(saved.error.message)
+  if(!saved.data)throw Error('Dados alterados em outra janela. Recarregue antes de editar.')
+  return result
+}
