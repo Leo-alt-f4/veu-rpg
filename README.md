@@ -2,6 +2,8 @@
 
 ## Versão web
 
+O [Véu em produção](https://veu-rpg-six.vercel.app) está vinculado ao repositório `Leo-alt-f4/veu-rpg` na Vercel. Cada envio à branch `main` inicia uma publicação. A configuração em `vercel.json` usa `npm ci` e `node build.mjs` e publica apenas a pasta `dist/`. Confira o resultado em [Deployments](https://vercel.com/leocunhacabral-1622/veu-rpg/deployments).
+
 Com Node.js 24.2 ou superior, execute `npm ci`, `node --test test.ts` e `node build.mjs`. Publique somente `dist/` em uma hospedagem estática com HTTPS. A página inicial usa caminhos relativos e pode ficar em uma subpasta.
 
 O arquivo `web.ts` contém a URL e a chave publicável do projeto Supabase. No painel de autenticação, configure **Site URL** e **Redirect URLs** com o endereço final do site. Em um projeto novo, execute `supabase/schema.sql` uma vez e substitua a URL e a chave publicável antes do build. Nunca use a chave de serviço no navegador.
