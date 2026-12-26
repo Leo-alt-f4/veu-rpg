@@ -14,6 +14,8 @@ import {addTemplate,updateTemplate,findTemplate,fromCatalog,templateKey,applyTem
 const fold=(v:string)=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 const modes=['Normal','Discente','Verdadeiro']
 const labels=['habilidades','rituais','itens']
+const alphabet=new Intl.Collator('pt-BR',{sensitivity:'base',numeric:true})
+const byName=(a:Entry,b:Entry)=>alphabet.compare(a.name.trim(),b.name.trim())
 const button=(action:string,text:string,style='')=>`<button type="button" data-op="${action}" class="${style}">${text}</button>`
 const opts=(list:string[],value:number)=>list.map((v,i)=>`<option value="${i}" ${i===value?'selected':''}>${v}</option>`).join('')
 const num=(id:string,label:string,value:number|null,max=9999,min=0,step=1)=>`<input data-key="${id}" aria-label="${label}" type="number" min="${min}" max="${max}" step="${step}" value="${value??''}">`
@@ -512,9 +514,13 @@ export function customLibrary(){
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)))
     kind.hidden=page!==2
     create.textContent=['Nova habilidade','Novo ritual','Novo item'][page]
-    results.innerHTML=lists[page].map((e,i)=>fold(e.name+' '+e.description).includes(fold(input.value.trim()))?
+    const query=fold(input.value.trim())
+    const visible=lists[page].map((e,i)=>({e,i}))
+      .filter(({e})=>fold(e.name+' '+e.description).includes(query))
+      .sort((a,b)=>byName(a.e,b.e))
+    results.innerHTML=visible.map(({e,i})=>
       `<div class="catalogItem"><details><summary><div>${preview(e,page)}</div></summary>${detailView(e,page,records())}</details>
-      <div class="libraryOps"><button data-edit="${i}">Editar</button><button data-remove="${i}">Excluir</button></div></div>`:'').join('')||
+      <div class="libraryOps"><button data-edit="${i}">Editar</button><button data-remove="${i}">Excluir</button></div></div>`).join('')||
       '<p>'+(input.value?'Nenhum resultado.':'Você ainda não criou '+labels[page]+'.')+'</p>'
   }
   async function change(index:number,item?:Entry){
@@ -579,7 +585,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
   function personalEntries(){
     const entries=library.flatMap(s=>s.records?.lists[page]??[]).filter(e=>e.name.trim())
     const distinct=new Map(entries.map(e=>[templateKey(e,page),e]))
-    return Array.from(distinct.values()).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
+    return Array.from(distinct.values())
   }
   let saved:Entry[]=[]
   let visible:Entry[]=[]
@@ -599,7 +605,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
         if(!matches(e,page,group,sub))return false
       }
       return fold(e.name+' '+Object.values(e.fields??{}).join(' ')+' '+description(e,page)).includes(q)
-    })
+    }).sort(byName)
     if(paranormal()){
       const rows=sections.map(()=>[] as string[])
       visible.forEach((e,i)=>{
