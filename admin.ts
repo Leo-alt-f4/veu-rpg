@@ -1,5 +1,6 @@
 import {books,type BookRow} from './books.ts'
-import {bookTable,loadBooks} from './web.ts'
+import {sharing} from './sharing.ts'
+import {bookTable,loadBooks,permissions,shareBook} from './web.ts'
 import {clean} from './wizard.ts'
 import {popup} from './panels.ts'
 import {groups,paths} from './catalog.ts'
@@ -14,13 +15,14 @@ export function adminPanel(owner:string|null=null){
   const modal=popup(owner?'Meus livros':'Administração','<div class="editorBooks"></div>')
   const root=modal.querySelector<HTMLElement>('.editorBooks')!
   let book:number|string=owner?'':0,kind=0,query=''
-  const sources=()=>books.filter(r=>r.kind===6&&r.owner===owner)
-  const inScope=()=>books.filter(r=>r.owner===owner&&r.data.book===book)
+  const sources=()=>books.filter(r=>r.kind===6&&!!r.owner)
+  const author=()=>sources().find(s=>s.id===book)?.owner??owner
+  const inScope=()=>books.filter(r=>r.owner===author()&&r.data.book===book)
   const error=(e:any)=>{root.querySelector('output')!.textContent=e?.message||String(e)}
   async function save(row?:BookRow,data?:any){
     const q=bookTable()
     const op=row?(data?q.update({data,revision:row.revision+1}):q.delete()).eq('id',row.id).eq('revision',row.revision)
-      :q.insert({kind:data.book==null?6:kind,owner,data})
+      :q.insert({kind:data.book==null?6:kind,owner:data.book==null?owner:author(),data})
     const result=await op.select('id').single()
     if(result.error)throw Error('Não foi possível salvar. Confira sua permissão e recarregue o catálogo.')
     if(data&&data.book==null)book=result.data.id
@@ -32,22 +34,32 @@ export function adminPanel(owner:string|null=null){
     if(owner&&!sourcesList.some(s=>s.id===book))book=sourcesList[0]?.id??''
     const tabs=owner?sourcesList.map(s=>s.data.name):bookNames.slice(0,2)
     const selected=owner?sourcesList.findIndex(s=>s.id===book):Number(book)
+    const own=owner===author(),write=own||permissions[book]===true
     const bar=(arr:string[],sel:number,key:string)=>'<div class="bookTabs">'+arr.map((n,i)=>'<button data-'+key+'="'+i+'" class="'+(i===sel?'primary':'')+'">'+clean(n)+'</button>').join('')+'</div>'
-    root.innerHTML='<p>'+(owner?'Seus livros aparecem apenas na sua conta.':'Livros compartilhados com todos os jogadores.')+'</p>'+
-      bar(tabs,selected,'source')+(owner?'<div class="row"><button id="newBook">+ Novo livro</button>'+(selected>=0?'<button id="renameBook">Editar livro</button>':'')+'</div>':'')+
+    root.innerHTML='<p>'+(owner?'Livros pessoais e recebidos. Compartilhe apenas os livros que você criou.':'Livros compartilhados com todos os jogadores.')+'</p>'+
+      bar(tabs,selected,'source')+(owner?'<div class="row"><button id="newBook">+ Novo livro</button>'+(selected>=0?own?'<button id="renameBook">Editar livro</button><button id="shareBook">Compartilhar</button>':'<span>'+(write?'Editor':'Somente leitura')+'</span><button id="leaveBook">Sair do livro</button>':'')+'</div>':'')+
       (selected>=0?bar(types,kind,'kind')+'<div class="row"><input type="search" placeholder="Buscar" aria-label="Buscar no livro"><button class="primary" id="newEntry">+ Adicionar '+single[kind]+'</button></div><div id="resultsBooks"></div>':'<p>Crie um livro para começar.</p>')+'<output role="alert"></output>'
     root.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((b,i)=>b.onclick=()=>{book=owner?sourcesList[i].id:i;query='';draw()})
     root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b,i)=>b.onclick=()=>{kind=i;query='';draw()})
     if(owner)root.querySelector<HTMLButtonElement>('#newBook')!.onclick=()=>edit(6)
     if(selected<0)return
-    if(owner)root.querySelector<HTMLButtonElement>('#renameBook')!.onclick=()=>edit(6,sourcesList[selected])
-    root.querySelector<HTMLButtonElement>('#newEntry')!.onclick=()=>edit(kind)
+    if(owner&&own){
+      root.querySelector<HTMLButtonElement>('#renameBook')!.onclick=()=>edit(6,sourcesList[selected])
+      root.querySelector<HTMLButtonElement>('#shareBook')!.onclick=()=>sharing(root,String(book),draw)
+    }
+    if(!own)root.querySelector<HTMLButtonElement>('#leaveBook')!.onclick=async()=>{
+      if(!confirm('Sair do livro? Para voltar, você precisará de um link ativo.'))return
+      try{await shareBook('leave',String(book));await loadBooks();draw()}catch(e){error(e)}
+    }
+
+    if(write)root.querySelector<HTMLButtonElement>('#newEntry')!.onclick=()=>edit(kind)
+    if(!write)root.querySelector('#newEntry')!.remove()
     const input=root.querySelector('input')!
     input.value=query
     function list(){
       const rows=inScope().filter(r=>r.kind===kind&&r.data.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.data.name.localeCompare(b.data.name,'pt-BR'))
       const target=root.querySelector('#resultsBooks')!
-      target.innerHTML='<p>'+rows.length+' registros</p>'+rows.map(r=>'<button><b>'+clean(r.data.name)+'</b><small>'+clean(r.data.archived?'Arquivada':kind===2?kinds[r.data.kind]:kind<2?r.data.description.slice(0,65):'Editar')+' ›</small></button>').join('')
+      target.innerHTML='<p>'+rows.length+' registros</p>'+rows.map(r=>'<button><b>'+clean(r.data.name)+'</b><small>'+clean(r.data.archived?'Arquivada':kind===2?kinds[r.data.kind]:kind<2?r.data.description.slice(0,65):write?'Editar':'Consultar')+' ›</small></button>').join('')
       target.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>edit(kind,rows[i]))
     }
     input.oninput=()=>{query=input.value;list()}
@@ -138,6 +150,13 @@ export function adminPanel(owner:string|null=null){
     }
     form.insertAdjacentHTML('beforeend','<output role="alert"></output><div class="row"><button type="button">Voltar</button>'+(row?'<button type="button" id="remove">'+(page===4?d.archived?'Restaurar':'Arquivar':'Excluir')+'</button>':'')+'<button class="primary">Salvar</button></div>')
     form.querySelector('button')!.onclick=draw
+    if(owner&&author()!==owner&&!permissions[book]){
+      form.querySelectorAll('input,select,textarea').forEach(el=>el.setAttribute('disabled',''))
+      form.querySelector('h3')!.textContent=d.name+' · Somente leitura'
+      form.querySelectorAll('#remove,.primary').forEach(el=>el.remove())
+      form.onsubmit=e=>e.preventDefault()
+      return
+    }
     async function commit(data?:any){
       const buttons=form.querySelectorAll('button')
       buttons.forEach(b=>b.disabled=true)

@@ -1,6 +1,7 @@
 import {catalogs,paths,bookMeta} from './catalog.ts'
 import {origins,roles,bookNames} from './creation.ts'
 import {classes,roleBases,hiddenRoles} from './model.ts'
+import {records,validRecords} from './records.ts'
 import {powerElements} from './records.ts'
 
 export type BookRow={id:string,kind:number,revision:number,data:any,owner:string|null}
@@ -9,7 +10,20 @@ const core=classes.slice()
 const initialRoles=structuredClone(roles)
 const initialPaths=paths.map(list=>list.slice(0,1))
 const initialElements={...powerElements}
+function safeCustom({kind,data:d}:BookRow){
+  if(typeof d?.name!=='string'||/[<>&"]/.test(d.name)||['__proto__','constructor','prototype'].includes(d.name))return false
+  if(['detail','story','element','summary','prof','power','symbol'].some(k=>d[k]!=null&&typeof d[k]!=='string'))return false
+  if(kind===6)return true
+  if(typeof d.book!=='string')return false
+  if(kind===5)return [0,1,2,5].includes(d.group)
+  if(kind===4)return [0,1,2,3,4].includes(d.base)&&typeof d.power==='string'&&typeof d.summary==='string'&&typeof d.prof==='string'&&typeof d.detail==='string'
+  if(kind===3)return Array.isArray(d.trained)&&d.trained.every((v:any)=>typeof v==='string'&&!/[<>&"]/.test(v))&&typeof d.power==='string'
+  return validRecords({...records(),lists:[[d],[],[]]})
+}
 export function installBooks(rows:BookRow[]){
+  const owners=new Map(rows.filter(r=>r.owner&&r.kind===6&&safeCustom(r)).map(r=>[r.id,r.owner]))
+  rows=rows.filter(r=>!r.owner||safeCustom(r)&&(r.kind===6||owners.get(r.data.book)===r.owner))
+    .sort((a,b)=>Number(!!a.owner)-Number(!!b.owner))
   books.splice(0,books.length,...rows)
   const custom=rows.filter(r=>r.kind===6)
   bookNames.splice(2,Infinity,...custom.map(r=>r.data.name))

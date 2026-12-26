@@ -2,6 +2,12 @@ import {createClient} from '@supabase/supabase-js'
 import {emptyState,change} from './web-state.ts'
 
 const db=createClient('https://huzrpddqbrdmfbarvhvi.supabase.co','sb_publishable_Tr6UQQP-41LcRgt3TcqCSQ_SqKlIxOa')
+export let permissions:Record<string,boolean>={}
+export async function shareBook(op:string,target?:string,person?:string){
+  const {data,error}=await db.rpc('veu_share_book',{op,target:target??null,person:person??null})
+  if(error)throw Error(error.message)
+  return data
+}
 export const bookTable=()=>db.from('veu_books')
 export async function loadBooks(){
   const rows=[]
@@ -12,6 +18,7 @@ export async function loadBooks(){
     if(data.length<500)break
   }
   const {installBooks}=await import('./books.ts')
+  permissions=await shareBook('mine')
   installBooks(rows)
   const {data}=await db.rpc('veu_is_admin')
   return data===true

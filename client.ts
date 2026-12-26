@@ -652,6 +652,7 @@ document.onkeydown=e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement&
 
 type Account={id:number|string,name:string,revision:number,library:ReturnType<typeof readLibrary>}
 async function enter(user:Account){
+  if(online)await (await import('./sharing.ts')).acceptBook(user.name)
   if(online){
     const admin=await (await import('./web.ts')).loadBooks()
     const personal=document.createElement('button')
@@ -667,6 +668,11 @@ async function enter(user:Account){
     }
   }
   accountId=user.id
+  if(online)window.onhashchange=async()=>{
+    if(!location.hash.startsWith('#livro='))return
+    await (await import('./sharing.ts')).acceptBook(user.name)
+    await (await import('./web.ts')).loadBooks()
+  }
   libraryRevision=user.revision
   connectLibrary(user.library,async lists=>{
     if(saver&&dirty&&!await saver.flush())throw Error('Confira as alterações pendentes na ficha.')
@@ -700,6 +706,7 @@ async function start(){
     $('#access h1').textContent=register?'Criar conta':'Entrar'
     $('#access p').textContent=first?'A primeira conta receberá as fichas antigas deste computador e os personalizados deste navegador.':register?'A nova conta começa sem fichas ou personalizados.':'Acesse suas fichas e seus personalizados neste computador.'
     if(online)$('#access p').textContent=register?'Crie sua conta online com e-mail e senha.':'Entre com seu e-mail para acessar suas fichas e personalizados.'
+    if(online&&location.hash.startsWith('#livro='))$('#access p').textContent='Entre para aceitar o livro compartilhado. Se criar uma conta, abra o link novamente após confirmar o e-mail.'
     again.parentElement!.hidden=again.disabled=!register
     password.autocomplete=register?'new-password':'current-password'
     submit.textContent=register?'Criar conta':'Entrar'
