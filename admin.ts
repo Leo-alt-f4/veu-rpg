@@ -1,4 +1,5 @@
 import {books,canEditBook,type BookRow} from './books.ts'
+import {descriptionEditor} from './rich-editor.ts'
 import {sharing} from './sharing.ts'
 import {bookTable,loadBooks,permissions,shareBook} from './web.ts'
 import {clean} from './wizard.ts'
@@ -153,17 +154,23 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
       read.push(()=>{d.group=idx[group.selectedIndex]})
     }
     if(page!==3&&page!==6){
-      const detail=field('Descrição e efeitos',d.detail,true)
-      read.push(()=>{d.detail=detail.value})
+      const host=document.createElement('div')
+      host.textContent='Descrição e efeitos'
+      form.append(host)
+      const detail=descriptionEditor(host,d.detail??'')
+      read.push(()=>{d.detail=detail()
+        if(d.detail.length>20000)throw Error('A descrição deve ter até 20.000 caracteres.')})
     }
     form.insertAdjacentHTML('beforeend','<output role="alert"></output><div class="row"><button type="button">Voltar</button>'+(row?'<button type="button" id="remove">'+(page===4?d.archived?'Restaurar':'Arquivar':'Excluir')+'</button>':'')+'<button class="primary">Salvar</button></div>')
-    form.querySelector('button')!.onclick=source?()=>modal.close():draw
+    form.querySelector<HTMLButtonElement>('.row button')!.onclick=source?()=>modal.close():draw
     if(source){
       form.querySelector('#remove')?.remove()
       form.querySelector('h3')!.textContent='Editar no livro · Atualiza todas as fichas vinculadas'
     }
     if(owner&&author()!==owner&&!permissions[book]){
       form.querySelectorAll('input,select,textarea').forEach(el=>el.setAttribute('disabled',''))
+      form.querySelectorAll<HTMLElement>('.richArea').forEach(el=>el.contentEditable='false')
+      form.querySelectorAll('.richTools').forEach(el=>el.remove())
       form.querySelector('h3')!.textContent=d.name+' · Somente leitura'
       form.querySelectorAll('#remove,.primary').forEach(el=>el.remove())
       form.onsubmit=e=>e.preventDefault()

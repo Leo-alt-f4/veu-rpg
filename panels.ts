@@ -1,5 +1,6 @@
 import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,totals,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
 import {bookNames} from './creation.ts'
+import {descriptionEditor,rich} from './rich-editor.ts'
 import {canEditBook} from './books.ts'
 import {bookMeta,recordDescription as description,ritualSymbol,protection,catalogs,groups,paths,matches,fromHorror} from './catalog.ts'
 import {clean} from './wizard.ts'
@@ -55,8 +56,8 @@ function detailView(e:Entry,page:number,data:Records,inCatalog=false){
     const active=powerRank(data,e.name)===2
     if(bonus){
       return '<div class="recordDetails">'+facts(e)+(inCatalog?powerTag(e,data,true):'')+
-        '<p><span>Efeito base </span>'+clean(base.replace(/^Poder paranormal\s*/i,'').trim())+'</p>'+
-        (inCatalog||active?'<p class="powerActive"><span>Afinidade </span>'+clean(bonus)+'</p>':'')+
+        '<p><span>Efeito base </span>'+rich(base.replace(/^Poder paranormal\s*/i,'').trim())+'</p>'+
+        (inCatalog||active?'<p class="powerActive"><span>Afinidade </span>'+rich(bonus)+'</p>':'')+
         (inCatalog&&!active?'<p>Com afinidade em '+elementOf(e.name)+', adquira este poder '+(data.rules?.trueAffinity?'uma vez':'duas vezes')+' para ativar o benefício.</p>':'')+
         '</div>'
     }
@@ -94,7 +95,7 @@ function detailView(e:Entry,page:number,data:Records,inCatalog=false){
   }).join('')
   return '<div class="recordDetails">'+facts(e)+header+paragraphs+'</div>'
 }
-const rich=(s:string)=>clean(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/__(.+?)__/g,'<u>$1</u>').replace(/\*(.+?)\*/g,'<i>$1</i>')
+
 export function facts(e:Details,attack=false){
   const props=Object.entries(e.fields??{}).filter(([,v])=>v).map(([k,v])=>'<div><span>'+clean(k.replace(/\*$/,''))+':</span> '+clean(v)+'</div>')
   if(e.extras?.length)props.push('<div><span>'+(attack?'Dano extra':'Melhorias')+':</span> '+e.extras.map(clean).join(' · ')+'</div>')
@@ -175,7 +176,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   if(extra)html+='<div class="extraHead">'+extra+'<button type="button" class="primary" aria-label="Adicionar '+extra.toLowerCase()+'">Adicionar</button></div><div class="extraList"></div>'
   const modal=popup(original?'Editar '+title.split(' ').slice(1).join(' '):title,'<form class="entryForm">'+html+
     '<div>Imagem</div><input hidden type="file" accept="image/png,image/jpeg,image/webp"><button type="button" class="pick" aria-label="Escolher imagem"></button><button type="button" class="clearPic">Remover imagem</button>'+
-    '<div>Descrição</div><div class="tools">'+['Negrito','Itálico','Sublinhado'].map((s,i)=>'<button type="button" aria-label="'+s+'" title="'+s+'">'+['<b>B</b>','<i>I</i>','<u>U</u>'][i]+'</button>').join('')+'</div><textarea aria-label="Descrição" maxlength="20000">'+clean(body)+'</textarea><div class="preview"></div></form>')
+    '<div class="descriptionHost">Descrição</div></form>')
   modal.classList.add('entryEditor')
   modal.insertAdjacentHTML('beforeend','<div class="editFoot"><span role="alert"></span><button>Cancelar</button><button class="primary">'+(original?'Salvar':'Adicionar')+'</button></div>')
   const form=modal.querySelector('form')!,error=modal.querySelector('span[role=alert]')!
@@ -227,24 +228,15 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
     }catch{error.textContent='Escolha uma imagem válida e menor.'}
     finally{file.value='';save.disabled=pick.disabled=clear.disabled=false}
   }
-  const area=form.querySelector('textarea')!
-  area.oninput=()=>{form.querySelector('.preview')!.innerHTML=/\*|__/.test(area.value)?rich(area.value):''}
-  area.dispatchEvent(new Event('input'))
-  form.querySelectorAll<HTMLButtonElement>('.tools button').forEach((b,i)=>b.onclick=()=>{
-    const start=area.selectionStart,end=area.selectionEnd,m=['**','*','__'][i]
-    area.setRangeText(m+area.value.slice(start,end)+m,start,end)
-    area.focus()
-    area.setSelectionRange(start+m.length,end+m.length)
-    area.dispatchEvent(new Event('input'))
-  })
+  const readDescription=descriptionEditor(form.querySelector('.descriptionHost')!,body)
   form.onsubmit=async ev=>{
     ev.preventDefault()
     if(save.disabled)return
     const values=Object.fromEntries(new FormData(form)) as Record<string,string>
     const take=(k:string)=>{const v=values[k]?.trim();delete values[k];return v}
     item.name=take('Nome*')
-    item.description=area.value
-    if(!item.name||area.value.length>20000){error.textContent='Confira nome e descrição.';return}
+    item.description=readDescription()
+    if(!item.name||item.description.length>20000){error.textContent='Confira nome e descrição.';return}
     if(weapon||attack){
       item.rolls[0]=take('Dano*')
       if(!item.rolls[0]){error.textContent='Informe o dano.';return}
