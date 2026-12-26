@@ -61,7 +61,8 @@ main .list{gap:12px;grid-template-columns:1fr}
 .variants svg{width:16px;height:16px}
 .editRecord{padding:4px 16px 14px}
 .editRecord label{display:block;flex:1;min-width:0;color:#ccc;font-size:12px;margin-bottom:12px}
-.editRecord textarea,.legacy textarea{height:110px;font-size:14px;padding:8px;background:#161616;color:white}
+.editRecord textarea{height:110px;font-size:14px;padding:8px;background:#161616;color:white}
+.legacy .richArea{min-height:110px;text-align:left}
 .editRecord .itemFields{display:flex;gap:10px}
 .wide .record .equipped{position:absolute;right:14px;top:12px;appearance:none;border:1px solid #eee;border-radius:3px;width:29px;height:29px;cursor:pointer;display:grid;place-items:center}
 .equipped:checked:after{content:'✓';color:var(--violet);font-size:21px}

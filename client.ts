@@ -167,7 +167,8 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     status.classList.toggle('warn',message.startsWith('Não salvo'))
   }
   function validate(){
-    if(a.texts[3].length>20000||a.texts[4].length>20000)throw Error('Descrição e anotações aceitam até 20.000 caracteres cada, incluindo a formatação.')
+    const overflow=a.texts.findIndex(text=>text.length>20000)
+    if(overflow!==-1)throw Error('O texto em '+notes[overflow]+' ultrapassou 20.000 caracteres, incluindo a formatação.')
     if(!form.checkValidity())throw Error('Confira os campos numéricos e o nome.')
     if(!validRecords(a.records))throw Error('Confira nomes e quantidades nos cartões.')
     if(!valid(a))throw Error('Confira os pontos atuais e os máximos.')

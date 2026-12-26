@@ -282,12 +282,19 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
   const updates:Array<()=>void>=[]
   document.querySelectorAll<HTMLElement>('.collection').forEach((root,page)=>{
     const list=data.lists[page]
+    const notesTitle=page===2?'Notas de inventário':'Notas de '+labels[page]
     const find=<T extends HTMLElement=HTMLElement>(selector:string)=>root.querySelector<T>(selector)!
     root.innerHTML=`<div class="row"><input type="search" placeholder="Filtrar ${labels[page]}" class="find"><button type="button" data-op="catalog" class="primary" aria-haspopup="dialog">Adicionar</button></div>
       ${page===1?`<label class="ritual">DT de rituais ${num('dt','DT de rituais',data.dt)}</label>`:''}
       ${page===2?inventory(a):button('new3',page?'Novo Ritual':'Nova Habilidade','createRecord')}
       <div class="entries"></div>
-      <details class="legacy" ${a.texts[page]?'open':''}><summary>Notas de ${labels[page]}</summary><textarea name="texts.${page}" maxlength="20000">${clean(a.texts[page])}</textarea></details>`
+      <details class="legacy" ${a.texts[page]?'open':''}><summary>${notesTitle}</summary></details>`
+    const notes=find('.legacy')
+    const readNotes=descriptionEditor(notes,a.texts[page],notesTitle)
+    notes.oninput=()=>{
+      a.texts[page]=readNotes()
+      onChange()
+    }
     const filter=find<HTMLInputElement>('.find')
     let affinity=data.affinity,automatic=data.rules?.trueAffinity
     function update(){
@@ -366,7 +373,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       update()
     }
     root.onclick=ev=>{
-      const b=(ev.target as Element).closest('button')
+      const b=(ev.target as Element).closest<HTMLButtonElement>('button[data-op]')
       if(!b)return
       const op=b.dataset.op!
       const n=Number(op.match(/\d+$/)?.[0])
