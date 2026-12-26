@@ -1,5 +1,7 @@
 # Véu RPG
 
+Este projeto é feito por um fã de RPGs, com o intuito de ajudar outras pessoas a terem um programa simples para suas mesas. O projeto ainda está em produção, podendo haver problemas que serão ajustados no futuro.
+
 ## Estrutura do projeto
 
 | Pasta | Responsabilidade |
@@ -19,9 +21,9 @@
 
 Mantenha as regras em `shared/` independentes do navegador e do servidor. O servidor local entrega apenas o HTML, os estilos e os módulos de `frontend/` e `shared/`. A versão web usa o Supabase diretamente.
 
-## Versão web
+## O projeto
 
-O [Véu em produção](https://veu-rpg-six.vercel.app) está vinculado ao repositório `Leo-alt-f4/veu-rpg` na Vercel. Cada envio à branch `main` inicia uma publicação. A configuração em `vercel.json` usa `npm ci` e `npm run build` e publica apenas a pasta `dist/`. Confira o resultado em [Deployments](https://vercel.com/leocunhacabral-1622/veu-rpg/deployments).
+O [Véu](https://veu-rpg-six.vercel.app) está vinculado ao repositório `Leo-alt-f4/veu-rpg` na Vercel. Cada envio à branch `main` inicia uma publicação. A configuração em `vercel.json` usa `npm ci` e `npm run build` e publica apenas a pasta `dist/`. Confira o resultado em [Deployments](https://vercel.com/leocunhacabral-1622/veu-rpg/deployments).
 
 Com Node.js 24.2 ou superior, execute `npm ci`, `npm test` e `npm run build`. Publique somente `dist/` em uma hospedagem estática com HTTPS. A página inicial usa caminhos relativos e pode ficar em uma subpasta.
 
@@ -49,7 +51,7 @@ Faça o primeiro cadastro no navegador e no endereço que você já usava. Essa 
 
 Os modelos passam a ficar no banco local de cada conta. Editar uma habilidade, ritual ou item pela ficha ou por Personalizados atualiza os registros vinculados em todas as fichas da conta. A quantidade e o estado de equipamento são individuais. Excluir o modelo mantém as cópias nas fichas. O backup completo inclui apenas as fichas e os modelos da conta ativa. O login não impede o acesso direto aos arquivos do computador por quem tem permissão para lê-los.
 
-## Usar
+## Como usar
 
 Em Novo agente, distribua os quatro pontos no diagrama e escolha a origem, a classe e os detalhes finais. Clique no título de uma etapa para voltar. O catálogo tem 26 origens do livro básico e 20 de Sobrevivendo ao Horror. Os treinos fixos, recursos iniciais e nomes dos poderes entram na ficha. Confira as escolhas pendentes em Anotações. Aplique manualmente efeitos específicos de poderes, escolhas de progressão e regras opcionais.
 
@@ -67,12 +69,11 @@ Em Habilidades, Rituais e Inventário, use Adicionar para pesquisar modelos ou c
 
 A DT sugerida soma 10, PE por turno e Presença. A capacidade sugerida usa cinco espaços por ponto de Força, ou dois com Força zero. Apague o ajuste para restaurar o cálculo. A patente automática usa prestígio. A quantidade multiplica espaços e contagem por categoria. Itens de categoria zero ocupam espaços sem consumir cota. Equipar uma arma adiciona seu ataque ao combate. Equipamentos alteram os valores da ficha conforme os efeitos configurados. Os alertas de excesso não impedem salvar.
 
-## Preservar os dados
+## Sistema de Backup
 
 - Em Backup, use Exportar tudo e guarde o JSON em outro dispositivo. O menu de cada agente exporta uma ficha. Os arquivos contêm dados sem criptografia.
 - Importar lê backups do Véu e cria novas cópias, mesmo se os nomes coincidirem. Aktar.veu.json é uma cópia inicial independente. Importe apenas se precisar recuperar a ficha.
-- Para outra ficha do C.R.I.S., abra Combate e copie o HTML externo do elemento .sheet-wrapper no inspetor do navegador. Cole em Importar e revise. A leitura é parcial e depende da estrutura enviada. Copiar o código-fonte inicial da página pode não incluir a ficha. Campos digitados, imagens e outras abas podem faltar. Preserve capturas de cada aba antes do encerramento. Nunca cole credenciais.
-- Os PDFs ficam fora do projeto. O app não precisa de acesso à conta do C.R.I.S.
+- Os PDFs ficam fora do projeto.
 
 ## Desenvolvimento
 
