@@ -1,12 +1,31 @@
 # Véu RPG
 
+## Estrutura do projeto
+
+| Pasta | Responsabilidade |
+| --- | --- |
+| `frontend/` | Entrada da aplicação em `client.ts` e página em `index.html` |
+| `frontend/agents/` | Criação de fichas, painéis, trilhas, dados, anotações e importação |
+| `frontend/books/` | Administração e compartilhamento de livros |
+| `frontend/ui/` e `frontend/styles/` | Componentes visuais, editor, mensagens e CSS |
+| `frontend/services/` | Salvamento automático, cliente Supabase e sincronização |
+| `backend/` | Servidor e API local em `server.ts`, arquivos públicos em `http/` e SQLite em `storage/` |
+| `supabase/` | Backend online com esquema SQL, permissões e funções de compartilhamento |
+| `shared/agents/` | Modelo, validação, criação de personagens e personalizados |
+| `shared/books/` | Catálogo, livros e origens |
+| `shared/rules/` | Progressão, combate, equipamentos e efeitos de trilha |
+| `scripts/` | Build da versão web e geração dos dados iniciais dos livros |
+| `tests/` | Testes de regras, interface, persistência e sincronização |
+
+Mantenha as regras em `shared/` independentes do navegador e do servidor. O servidor local entrega apenas o HTML, os estilos e os módulos de `frontend/` e `shared/`. A versão web usa o Supabase diretamente.
+
 ## Versão web
 
-O [Véu em produção](https://veu-rpg-six.vercel.app) está vinculado ao repositório `Leo-alt-f4/veu-rpg` na Vercel. Cada envio à branch `main` inicia uma publicação. A configuração em `vercel.json` usa `npm ci` e `node build.mjs` e publica apenas a pasta `dist/`. Confira o resultado em [Deployments](https://vercel.com/leocunhacabral-1622/veu-rpg/deployments).
+O [Véu em produção](https://veu-rpg-six.vercel.app) está vinculado ao repositório `Leo-alt-f4/veu-rpg` na Vercel. Cada envio à branch `main` inicia uma publicação. A configuração em `vercel.json` usa `npm ci` e `npm run build` e publica apenas a pasta `dist/`. Confira o resultado em [Deployments](https://vercel.com/leocunhacabral-1622/veu-rpg/deployments).
 
-Com Node.js 24.2 ou superior, execute `npm ci`, `node --test test.ts` e `node build.mjs`. Publique somente `dist/` em uma hospedagem estática com HTTPS. A página inicial usa caminhos relativos e pode ficar em uma subpasta.
+Com Node.js 24.2 ou superior, execute `npm ci`, `npm test` e `npm run build`. Publique somente `dist/` em uma hospedagem estática com HTTPS. A página inicial usa caminhos relativos e pode ficar em uma subpasta.
 
-O arquivo `web.ts` contém a URL e a chave publicável do projeto Supabase. No painel de autenticação, configure **Site URL** e **Redirect URLs** com o endereço final do site. Em um projeto novo, execute `supabase/schema.sql` uma vez e substitua a URL e a chave publicável antes do build. Nunca use a chave de serviço no navegador.
+O arquivo `frontend/services/web.ts` contém a URL e a chave publicável do projeto Supabase. No painel de autenticação, configure **Site URL** e **Redirect URLs** com o endereço final do site. Em um projeto novo, execute `supabase/schema.sql` uma vez e substitua a URL e a chave publicável antes do build. Nunca use a chave de serviço no navegador.
 
 Cada conta web usa e-mail e senha. Confirme o e-mail quando solicitado. Para migrar do computador, use **Backup → Exportar tudo** no modo local e **Backup → Importar** na conta online vazia. Importe uma vez, pois cada restauração cria cópias das fichas. Guarde o JSON fora do site.
 
@@ -18,7 +37,7 @@ Gerenciador local de fichas com contas individuais. Requer Node.js 24.2 ou super
 
 ## Iniciar
 
-Abra Iniciar.cmd ou rode `node server.ts` na pasta do projeto. Entre em [Meus agentes](http://127.0.0.1:4173/agentes). Para encerrar, pressione Ctrl+C no terminal. O banco fica em `%LOCALAPPDATA%\veu-rpg.sqlite` no Windows. As três fichas de exemplo aparecem somente ao criar o banco. Mantenha o servidor restrito a este computador.
+Abra Iniciar.cmd ou rode `npm start` na pasta do projeto. Entre em [Meus agentes](http://127.0.0.1:4173/agentes). Para encerrar, pressione Ctrl+C no terminal. O banco fica em `%LOCALAPPDATA%\veu-rpg.sqlite` no Windows. As três fichas de exemplo aparecem somente ao criar o banco. Mantenha o servidor restrito a este computador.
 
 ## Contas e personalizados
 
@@ -53,4 +72,4 @@ A DT sugerida soma 10, PE por turno e Presença. A capacidade sugerida usa cinco
 
 ## Desenvolvimento
 
-Rode `node --test test.ts` para conferir validação, persistência e restauração num SQLite temporário. O modelo compartilhado está em model.ts, a API em server.ts, a interface em client.ts e o leitor de HTML em import.ts.
+Rode `npm test` para conferir validação, persistência e restauração num SQLite temporário. O teste de publicação usa o esbuild instalado por `npm ci`.
