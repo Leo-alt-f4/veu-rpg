@@ -1,4 +1,6 @@
 import {createClient} from '@supabase/supabase-js'
+import {syncBooks} from './book-sync.ts'
+import {valid} from './model.ts'
 import {emptyState,change} from './web-state.ts'
 
 const db=createClient('https://huzrpddqbrdmfbarvhvi.supabase.co','sb_publishable_Tr6UQQP-41LcRgt3TcqCSQ_SqKlIxOa')
@@ -7,6 +9,11 @@ export async function shareBook(op:string,target?:string,person?:string){
   const {data,error}=await db.rpc('veu_share_book',{op,target:target??null,person:person??null})
   if(error)throw Error(error.message)
   return data
+}
+export async function currentOwner(){
+  const user=(await db.auth.getSession()).data.session?.user
+  if(!user)throw Error('Entre na sua conta.')
+  return user.id
 }
 export const bookTable=()=>db.from('veu_books')
 export async function loadBooks(){
@@ -17,9 +24,10 @@ export async function loadBooks(){
     rows.push(...data)
     if(data.length<500)break
   }
-  const {installBooks}=await import('./books.ts')
+  const {installBooks,bookAccess}=await import('./books.ts')
   permissions=await shareBook('mine')
   installBooks(rows)
+  bookAccess(await currentOwner(),permissions)
   const {data}=await db.rpc('veu_is_admin')
   return data===true
 }
@@ -45,8 +53,15 @@ export async function cloud(path:string,method:string,input:any,account:number|s
   if(read.error)throw Error(read.error.message)
   const state=read.data?.state??emptyState()
   if(['session','login','register'].includes(path))return {id:owner,name:session.user.email,revision:state.revision,library:state.library}
-  if(path==='agents'&&method==='GET')return state.agents
-  const result=change(state,path,method,structuredClone(input))
+  const reading=path==='agents'&&method==='GET'
+  if(reading){
+    const updated=structuredClone(state.agents)
+    if(!syncBooks(updated))return state.agents
+    // Uma ficha antiga incompatível não deve impedir a abertura das demais.
+    state.agents=updated.map((a,i)=>valid(a)?a:state.agents[i])
+  }
+
+  const result=reading?state.agents:change(state,path,method,structuredClone(input))
   const write=read.data
     ?table().update({state,version:read.data.version+1}).eq('owner',owner).eq('version',read.data.version)
     :table().insert({owner,state})

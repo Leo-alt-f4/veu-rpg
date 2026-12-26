@@ -1,4 +1,4 @@
-import {books,type BookRow} from './books.ts'
+import {books,canEditBook,type BookRow} from './books.ts'
 import {sharing} from './sharing.ts'
 import {bookTable,loadBooks,permissions,shareBook} from './web.ts'
 import {clean} from './wizard.ts'
@@ -11,8 +11,15 @@ import {bookNames} from './creation.ts'
 const types=['Habilidades','Rituais','Itens','Origens','Classes','Trilhas']
 const single=['habilidade','ritual','item','origem','classe','trilha','livro']
 const options=(list:string[],value:any)=>list.map((s,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+clean(s)+'</option>').join('')
-export function adminPanel(owner:string|null=null){
+export async function editSource(id:string){
+  const user=await (await import('./web.ts')).currentOwner()
+  const row=books.find(r=>r.id===id)
+  if(!row||!canEditBook(id))throw Error('Sem acesso de edição.')
+  adminPanel(user,row)
+}
+export function adminPanel(owner:string|null=null,source?:BookRow){
   const modal=popup(owner?'Meus livros':'Administração','<div class="editorBooks"></div>')
+  modal.addEventListener('close',()=>window.dispatchEvent(new Event('books-refresh')),{once:true})
   const root=modal.querySelector<HTMLElement>('.editorBooks')!
   let book:number|string=owner?'':0,kind=0,query=''
   const sources=()=>books.filter(r=>r.kind===6&&!!r.owner)
@@ -27,6 +34,7 @@ export function adminPanel(owner:string|null=null){
     if(result.error)throw Error('Não foi possível salvar. Confira sua permissão e recarregue o catálogo.')
     if(data&&data.book==null)book=result.data.id
     await loadBooks()
+    if(source){modal.close();return}
     draw()
   }
   function draw(){
@@ -149,7 +157,11 @@ export function adminPanel(owner:string|null=null){
       read.push(()=>{d.detail=detail.value})
     }
     form.insertAdjacentHTML('beforeend','<output role="alert"></output><div class="row"><button type="button">Voltar</button>'+(row?'<button type="button" id="remove">'+(page===4?d.archived?'Restaurar':'Arquivar':'Excluir')+'</button>':'')+'<button class="primary">Salvar</button></div>')
-    form.querySelector('button')!.onclick=draw
+    form.querySelector('button')!.onclick=source?()=>modal.close():draw
+    if(source){
+      form.querySelector('#remove')?.remove()
+      form.querySelector('h3')!.textContent='Editar no livro · Atualiza todas as fichas vinculadas'
+    }
     if(owner&&author()!==owner&&!permissions[book]){
       form.querySelectorAll('input,select,textarea').forEach(el=>el.setAttribute('disabled',''))
       form.querySelector('h3')!.textContent=d.name+' · Somente leitura'
@@ -162,7 +174,7 @@ export function adminPanel(owner:string|null=null){
       buttons.forEach(b=>b.disabled=true)
       try{await save(row,data)}catch(e){error(e)}finally{buttons.forEach(b=>b.disabled=false)}
     }
-    if(row)form.querySelector<HTMLButtonElement>('#remove')!.onclick=()=>{
+    if(row&&!source)form.querySelector<HTMLButtonElement>('#remove')!.onclick=()=>{
       if(page===6&&inScope().length)return error('Remova os conteúdos antes de excluir o livro.')
       if(page===5&&books.some(r=>r.kind===0&&r.data.description.split(' · ')[0]===d.name))return error('Mova as habilidades desta trilha antes de excluir.')
       if(confirm('Confirmar a alteração de “'+d.name+'”? As fichas salvas serão mantidas.'))void commit(page===4?{...d,archived:!d.archived}:undefined)
@@ -180,5 +192,9 @@ export function adminPanel(owner:string|null=null){
       }catch(err){error(err)}
     }
   }
-  draw()
+  if(source){
+    book=source.data.book
+    kind=source.kind
+    edit(kind,source)
+  }else draw()
 }

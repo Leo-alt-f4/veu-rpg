@@ -15,6 +15,7 @@ export function templateKey(e:Entry,page:number){
     e.critical,e.rolls,fields,e.extras??[],e.image??''])
 }
 export function fromCatalog(e:Entry,page:number){
+  if(e.bookEntry)return true
   const name=nameKey(e.name)
   if(page===0&&!e.description.trim()&&!e.image&&starters.has(name))return true
   return catalogs[page].some(c=>{
@@ -26,6 +27,7 @@ export function fromCatalog(e:Entry,page:number){
   })
 }
 export function findTemplate(list:Entry[],page:number,item:Entry){
+  if(item.bookEntry)return undefined
   if(item.templateId)return list.find(e=>e.templateId===item.templateId)
   const key=templateKey(item,page)
   return list.find(e=>templateKey(e,page)===key)
@@ -36,7 +38,7 @@ export function linkTemplates(lists:Entry[][],sheets:Sheet[]){
   for(const sheet of sheets)sheet.records?.lists.forEach((entries,page)=>{
     if(!ids[page].size)return
     for(const e of entries){
-      if(e.templateId)continue
+      if(e.templateId||e.bookEntry)continue
       const id=ids[page].get(templateKey(e,page))
       if(id&&!fromCatalog(e,page))e.templateId=id
     }

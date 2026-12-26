@@ -749,16 +749,53 @@ window.addEventListener('storage',event=>{
     location.reload()
   }
 })
+let checkingBooks=false
+function busySheet(){
+  return dirty||photoPending||!!document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent
+}
+async function refreshBooks(){
+  if(!online||!accountId||checkingBooks||document.hidden||busySheet())return
+  const links=new Map<string,number>()
+  for(const a of agents)for(const list of a.records?.lists??[])for(const e of list){
+    if(e.bookEntry)links.set(e.bookEntry,Math.min(links.get(e.bookEntry)??Infinity,e.bookRevision??0))
+  }
+  if(!links.size)return
+  checkingBooks=true
+  try{
+    const web=await import('./web.ts')
+    const keys=[...links.keys()].filter(k=>/^[a-f0-9-]{36}$/i.test(k))
+    for(let i=0;i<keys.length;i+=40){
+      const {data,error}=await web.bookTable().select('id,revision').in('id',keys.slice(i,i+40))
+      if(error)throw error
+      if(!data.some(r=>r.revision>links.get(r.id)!))continue
+      if(busySheet())return
+      await web.loadBooks()
+      if(busySheet())return
+      const old=agents,versions=agents.map(a=>a.version)
+      const rows=await api()
+      if(busySheet()||old!==agents||agents.some((a,i)=>a.version!==versions[i]))return
+      showLinked(rows)
+      return
+    }
+  }catch(err){console.warn('Sincronização de livros pendente',err)}
+  finally{checkingBooks=false}
+}
+window.addEventListener('books-refresh',refreshBooks)
+window.addEventListener('focus',refreshBooks)
+if(online)window.setInterval(refreshBooks,20000)
 async function reloadLinked(){
   const user=await request('session')
   if(user.id!==accountId||user.revision<=libraryRevision)return
   const rows=await api()
   if(dirty||document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent)return
+  libraryRevision=user.revision
+  replaceLibrary(user.library)
+  showLinked(rows)
+}
+function showLinked(rows:Agent[]){
   const page=document.querySelector<HTMLElement>('.tabs .active')?.dataset.action
   const agent=rows.find((a:Agent)=>a.id===openAgent)
   agents=rows
-  libraryRevision=user.revision
-  replaceLibrary(user.library)
   render()
   if(agent&&dialog.open){
     saver?.stop()

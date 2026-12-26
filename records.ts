@@ -18,7 +18,7 @@ export function validDetails(t:Details){
 export function entry(name='',kind=3){
   return {name,description:'',kind,category:0,spaces:1,quantity:1,equipped:false,critical:'',rolls:['','','']}
 }
-export type Entry=ReturnType<typeof entry>&Details&{templateId?:string}
+export type Entry=ReturnType<typeof entry>&Details&{templateId?:string,bookEntry?:string,bookRevision?:number}
 export function protection(e:Entry){
   if(e.kind!==2)return ''
   return e.name==='Escudo'?'+2':e.name==='Proteção leve'?'+5':e.name==='Proteção pesada'?'+10':''
@@ -101,7 +101,7 @@ export function validRecords(data:Records){
   if(r?.trueAffinity!==undefined&&typeof r.trueAffinity!=='boolean')return false
   return data&&(r===undefined||!!r&&(r.independent===undefined||int(r.independent,0,20))&&typeof r.separate==='boolean'&&typeof r.noSanity==='boolean'&&int(r.maxPD)&&int(r.pd,0,r.maxPD)&&int(r.bonus,-9999)&&int(r.overflow))&&int(data.prestige)&&[data.dt,data.capacity].every(n=>n===null||int(n))
     &&Array.isArray(data.lists)&&data.lists.length===3&&data.lists.every(list=>Array.isArray(list)&&list.length<=500&&list.every(t=>
-        t&&validDetails(t)&&(t.templateId===undefined||str(t.templateId)&&!!t.templateId)&&str(t.name)&&!!t.name.trim()&&str(t.description,20000)&&str(t.critical)&&int(t.kind,0,4)&&int(t.category,0,4)
+        t&&validDetails(t)&&(t.bookEntry===undefined||str(t.bookEntry)&&!!t.bookEntry&&Number.isSafeInteger(t.bookRevision))&&(t.templateId===undefined||str(t.templateId)&&!!t.templateId)&&str(t.name)&&!!t.name.trim()&&str(t.description,20000)&&str(t.critical)&&int(t.kind,0,4)&&int(t.category,0,4)
       &&int(t.quantity,1,999)&&typeof t.equipped==='boolean'&&Number.isFinite(t.spaces)&&t.spaces>=0&&t.spaces<=999&&Number.isInteger(t.spaces*10)
       &&Array.isArray(t.rolls)&&t.rolls.length===3&&t.rolls.every(r=>str(r))))
 }

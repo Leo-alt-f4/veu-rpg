@@ -1,5 +1,6 @@
 import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,totals,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
 import {bookNames} from './creation.ts'
+import {canEditBook} from './books.ts'
 import {bookMeta,recordDescription as description,ritualSymbol,protection,catalogs,groups,paths,matches,fromHorror} from './catalog.ts'
 import {clean} from './wizard.ts'
 import {icon} from './art.ts'
@@ -280,7 +281,7 @@ function card(e:Entry,i:number,page:number,open:boolean,data:Records){
     <summary>${summary(e,page,data)}</summary>
     ${page===2&&conditionLabel(e)?`<label class="condition"><input data-key="activeEffect" type="checkbox" ${e.equipped?'':'disabled'} ${e.activeEffect?'checked':''}> ${clean(conditionLabel(e)!)}</label>`:''}
     <div class="readRecord">${detailView(e,page,data)}
-    <div class="recordActions">${button('remove','Remover','danger')}${weapon?button('roll0',icon('dice')+' Dano'):''}${button('edit','Editar','editLink')}</div></div>
+    <div class="recordActions">${button('remove','Remover','danger')}${weapon?button('roll0',icon('dice')+' Dano'):''}${e.bookEntry&&canEditBook(e.bookEntry)?button('sourceEdit','Editar no livro','editLink'):''}${button('edit',e.bookEntry?'Editar na ficha':'Editar','editLink')}</div></div>
     </details><div class="variants">${rolls(e,page)}</div>
     ${page===2?`<input class="equipped" type="checkbox" data-key="equipped" aria-label="Equipado" title="Equipado" ${e.equipped?'checked':''}>`:''}</div>`
 }
@@ -378,7 +379,9 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       const op=b.dataset.op!
       const n=Number(op.match(/\d+$/)?.[0])
       const index=Number(b.closest<HTMLElement>('.record')?.dataset.index)
-      if(op==='catalog'){
+      if(op==='sourceEdit'){
+        void import('./admin.ts').then(m=>m.editSource(list[index].bookEntry!)).catch(err=>notify(String(err)))
+      }else if(op==='catalog'){
         openCatalog(page,[a,...library],e=>{
           if(page===0){
             const previous=base(a)
@@ -403,7 +406,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
           const previous=page===2||page===0&&(elementOf(item.name)||elementOf(original?.name??''))?base(a):null
           const size=list.length
           if(original){
-            if(original.templateId||!fromCatalog(original,page)){
+            if(!original.bookEntry&&(original.templateId||!fromCatalog(original,page))){
               try{
                 const templates=readLibrary()
                 if(updateTemplate(templates,page,original,item)){

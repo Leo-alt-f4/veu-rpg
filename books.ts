@@ -6,6 +6,11 @@ import {powerElements} from './records.ts'
 
 export type BookRow={id:string,kind:number,revision:number,data:any,owner:string|null}
 export const books:BookRow[]=[]
+let editable=new Set<string>()
+export const canEditBook=(id:string)=>editable.has(id)
+export function bookAccess(user:string,permissions:Record<string,boolean>){
+  editable=new Set(books.filter(r=>r.owner&&(r.owner===user||permissions[r.data.book]===true)).map(r=>r.id))
+}
 const core=classes.slice()
 const initialRoles=structuredClone(roles)
 const initialPaths=paths.map(list=>list.slice(0,1))
@@ -36,7 +41,7 @@ export function installBooks(rows:BookRow[]){
   origins.length=0
   for(const list of catalogs)list.length=0
   for(const i of [0,1,2,5])paths[i]=initialPaths[i].slice()
-  for(const {kind,data} of rows){
+  for(const {kind,data,id,revision,owner} of rows){
     if(kind===6)continue
     const index=custom.findIndex(r=>r.id===data.book)
     if(typeof data.book==='string'&&index<0)continue
@@ -53,6 +58,10 @@ export function installBooks(rows:BookRow[]){
     if(kind===5)paths[d.group].push(d.name)
     if(kind<3){
       const {book,detail,element,symbol,...item}=d
+      delete item.bookEntry
+      delete item.bookRevision
+      delete item.templateId
+      if(owner)Object.assign(item,{bookEntry:id,bookRevision:revision})
       bookMeta.set(item,d)
       catalogs[kind].push(item)
       if(kind===0&&element)powerElements[item.name]=element
