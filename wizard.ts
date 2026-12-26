@@ -1,9 +1,10 @@
 import {attributes,classes,type Sheet} from './model.ts'
+import {hiddenRoles,baseIndex} from './model.ts'
 import {origins,roles,remaining,minInitial,initial,descriptionFields,describe} from './creation.ts'
 import {icon} from './art.ts'
 
 const steps=['Atributos','Origem','Classe','Toques Finais']
-const books=['Ordem Paranormal','Sobrevivendo ao Horror']
+import {bookNames as books} from './creation.ts'
 const fold=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 export const clean=(s:string)=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
 export function wheel(stats:number[],create=false){
@@ -36,21 +37,22 @@ export function wizard(dialog:HTMLDialogElement,save:(a:Sheet)=>Promise<void>,ch
   function originList(){
     const list=origins.map((o,i)=>{
       if(o.book!==book||!fold(o.name+' '+o.trained.join(' ')+' '+o.power).includes(fold(query)))return ''
-      return `<div class="choice ${origin===i?'chosen':''}"><details><summary>${o.name}</summary>${o.story?`<p>${clean(o.story)}</p>`:""}<p>Treino em ${o.trained.join(' e ')||'duas perícias definidas pelo mestre'}${o.trained.length===1?' e uma à escolha':''}.</p><p>Poder de origem · ${o.power}</p></details>${act('origin'+i,'Escolher','primary')}</div>`
+      return `<div class="choice ${origin===i?'chosen':''}"><details><summary>${clean(o.name)}</summary>${o.story?`<p>${clean(o.story)}</p>`:""}<p>Treino em ${o.trained.join(' e ')||'duas perícias definidas pelo mestre'}${o.trained.length===1?' e uma à escolha':''}.</p><p>Poder de origem · ${clean(o.power)}</p></details>${act('origin'+i,'Escolher','primary')}</div>`
     }).join('')
     view.querySelector('#origins')!.innerHTML=list||'<p>Nenhuma origem encontrada neste livro.</p>'
   }
   function content(){
     if(step===0)return `<div class="intro"><div><p>Todos os atributos começam em 1. Distribua mais 4 pontos entre eles. Cada redução devolve 1 ponto, mesmo abaixo de zero. Os valores iniciais vão de ${minInitial} a 3 e devem somar 9.</p><div class="row"><output></output>${act('next','Continuar','primary')}</div></div>${wheel(stats,true)}</div>`
-    if(step===1)return `<div class="narrow"><p>O que seu personagem fazia antes de entrar para a Ordem da Realidade? Escolha a origem que melhor representa essa parte da sua história.</p><p><b>Cada origem concede duas perícias treinadas e um poder.</b></p><p>Os treinos fixos entram na ficha automaticamente. Complete as escolhas opcionais depois da criação.</p><div class="books">${books.map((b,i)=>act('book'+i,b,book===i?'active':'')).join('')}</div><label class="search">${icon('search')}<input id="findOrigin" type="search" aria-label="Buscar origem" placeholder="Buscar" value="${clean(query)}"></label><div id="origins"></div></div>`
-    if(step===2)return `<div class="classIntro"><p>Sua classe define o treinamento recebido na Ordem e o papel que você ocupa na equipe.</p><p><b>As perícias fixas serão adicionadas automaticamente. Escolha as demais na ficha.</b></p>Para começar sem treinamento da Ordem, escolha ${act('role3','Mundano','primary')} ${act('role4','Sobrevivente','primary')}</div><div class="classes">${roles.slice(0,3).map(([summary,detail,power,prof],i)=>{
+    if(step===1)return `<div class="narrow"><p>O que seu personagem fazia antes de entrar para a Ordem da Realidade? Escolha a origem que melhor representa essa parte da sua história.</p><p><b>Cada origem concede duas perícias treinadas e um poder.</b></p><p>Os treinos fixos entram na ficha automaticamente. Complete as escolhas opcionais depois da criação.</p><div class="books">${books.map((b,i)=>act('book'+i,clean(b),book===i?'active':'')).join('')}</div><label class="search">${icon('search')}<input id="findOrigin" type="search" aria-label="Buscar origem" placeholder="Buscar" value="${clean(query)}"></label><div id="origins"></div></div>`
+    if(step===2)return `<div class="classIntro"><p>Sua classe define o treinamento recebido na Ordem e o papel que você ocupa na equipe.</p><p><b>As perícias fixas serão adicionadas automaticamente. Escolha as demais na ficha.</b></p>Para começar sem treinamento da Ordem, escolha ${[3,4].filter(i=>!hiddenRoles.has(classes[i])).map(i=>act("role"+i,classes[i],"primary")).join(" ")}</div><div class="classes">${roles.map(([summary,detail,power,prof],i)=>{
+      if(i===3||i===4||hiddenRoles.has(classes[i]))return ''
       const a=initial(stats,origin,i)
-      return `<div class="classCard"><h2>${classes[i]}</h2><div><p><b>${summary}</b></p><p>${detail}</p><h3>Recursos iniciais</h3><p>${a.max[0]} PV · ${a.max[1]} SAN · ${a.max[2]} PE</p><h3>Proficiências</h3><p>${prof}</p><h3>Habilidades</h3><p>${power}</p><p>Escolha ${[1,7,3][i]+stats[2]} perícias adicionais.</p></div>${act('role'+i,'Escolher','primary')}</div>`
+      return `<div class="classCard"><h2>${classes[i]}</h2><div><p><b>${clean(summary)}</b></p><p>${clean(detail)}</p><h3>Recursos iniciais</h3><p>${a.max[0]} PV · ${a.max[1]} SAN · ${a.max[2]} PE</p><h3>Proficiências</h3><p>${clean(prof)}</p><h3>Habilidades</h3><p>${clean(power)}</p><p>Escolha ${[1,7,3,1,1][baseIndex(i)]+stats[2]} perícias adicionais.</p></div>${act('role'+i,'Escolher','primary')}</div>`
     }).join('')}</div>`
     return `<form class="narrow finish"><p>Agora que você escolheu a origem e a classe, dê vida ao seu personagem. Descreva como ele se apresenta, o que o trouxe até aqui e por que enfrenta o paranormal.</p>
-    <div class="row"><span>${origins[origin].name} · ${classes[role]}</span><button class="primary">Finalizar</button></div>
+    <div class="row"><span>${clean(origins[origin].name)} · ${classes[role]}</span><button class="primary">Finalizar</button></div>
     <div class="names"><label>Personagem<input required maxlength="100" id="character" placeholder="Nome do personagem" value="${clean(name)}"></label><label>Jogador<input maxlength="100" id="playerName" placeholder="Nome do jogador" value="${clean(player)}"></label>
-    ${role===0?[['Luta','Pontaria'],['Fortitude','Reflexos']].map((pair,i)=>`<label>Treino ${i+1}<select data-train="${i}">${pair.map(v=>`<option ${combat[i]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join(''):''}</div>${bio(parts)}</form>`
+    ${baseIndex(role)===0?[['Luta','Pontaria'],['Fortitude','Reflexos']].map((pair,i)=>`<label>Treino ${i+1}<select data-train="${i}">${pair.map(v=>`<option ${combat[i]===v?'selected':''}>${v}</option>`).join('')}</select></label>`).join(''):''}</div>${bio(parts)}</form>`
   }
   function show(){
     view.innerHTML=`${document.querySelector('header')!.outerHTML}<div class="wizard"><div class="steps">${steps.map((s,i)=>act('step'+i,s,i===step?'active':'')).join('')}</div>${content()}</div>`
@@ -59,7 +61,7 @@ export function wizard(dialog:HTMLDialogElement,save:(a:Sheet)=>Promise<void>,ch
     if(step===3)view.querySelector('form')!.onsubmit=async e=>{
       e.preventDefault()
       if(!name.trim())return notify('Informe o nome do personagem.')
-      const a=initial(stats,origin,role,role===0?combat:[])
+      const a=initial(stats,origin,role,baseIndex(role)===0?combat:[])
       a.name=name.trim()
       a.player=player.trim()
       a.texts[3]=describe(parts)
@@ -100,7 +102,7 @@ export function wizard(dialog:HTMLDialogElement,save:(a:Sheet)=>Promise<void>,ch
     else if(key.startsWith('origin')){origin=i;step=2;changed()}
     else if(key.startsWith('role')){
       role=i;step=3;changed()
-      if(i===0)combat=[['Luta','Pontaria'],['Fortitude','Reflexos']].map(pair=>pair.find(v=>!origins[origin].trained.includes(v))||pair[0])
+      if(baseIndex(i)===0)combat=[['Luta','Pontaria'],['Fortitude','Reflexos']].map(pair=>pair.find(v=>!origins[origin].trained.includes(v))||pair[0])
     }
     show()
   }

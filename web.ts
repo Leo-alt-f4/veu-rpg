@@ -2,6 +2,20 @@ import {createClient} from '@supabase/supabase-js'
 import {emptyState,change} from './web-state.ts'
 
 const db=createClient('https://huzrpddqbrdmfbarvhvi.supabase.co','sb_publishable_Tr6UQQP-41LcRgt3TcqCSQ_SqKlIxOa')
+export const bookTable=()=>db.from('veu_books')
+export async function loadBooks(){
+  const rows=[]
+  for(let offset=0;;offset+=500){
+    const {data,error}=await bookTable().select('*').order('id').range(offset,offset+499)
+    if(error)throw error
+    rows.push(...data)
+    if(data.length<500)break
+  }
+  const {installBooks}=await import('./books.ts')
+  installBooks(rows)
+  const {data}=await db.rpc('veu_is_admin')
+  return data===true
+}
 const table=()=>db.from('veu_accounts')
 export async function cloud(path:string,method:string,input:any,account:number|string){
   if(path==='logout'){

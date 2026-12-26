@@ -1,5 +1,6 @@
 import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,totals,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
-import {recordDescription as description,ritualSymbol,protection,catalogs,groups,paths,matches,fromHorror} from './catalog.ts'
+import {bookNames} from './creation.ts'
+import {bookMeta,recordDescription as description,ritualSymbol,protection,catalogs,groups,paths,matches,fromHorror} from './catalog.ts'
 import {clean} from './wizard.ts'
 import {icon} from './art.ts'
 import type {Details} from './records.ts'
@@ -582,7 +583,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
   let visible:Entry[]=[]
   function draw(){
     const q=fold(input.value.trim())
-    const templates=personal===2||(!personal&&page===1&&source===2)
+    const templates=personal===2||(!personal&&page===1&&source===bookNames.length)
     visible=(templates?[...custom,...catalogs[page].filter(e=>page===1&&e.description.startsWith('Personalizado'))]:personal?saved:catalogs[page]).filter(e=>{
       if(templates){
         if(page===2&&e.kind!==group)return false
@@ -591,7 +592,8 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
       }
       if(personal&&page===2&&e.kind!==group)return false
       if(!personal){
-        if(page===1&&source!==(e.description.startsWith('Personalizado')?2:fromHorror(e)?1:0))return false
+        const book=bookMeta.get(e)?.book??Number(fromHorror(e))
+        if(page===1?source!==book||e.description.startsWith('Personalizado'):source>0&&source-1!==book)return false
         if(!matches(e,page,group,sub))return false
       }
       return fold(e.name+' '+Object.values(e.fields??{}).join(' ')+' '+description(e,page)).includes(q)
@@ -616,20 +618,20 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
       '<p>'+(personal&&!saved.length?'Os registros criados nas suas fichas aparecerão aqui.':'Nenhum resultado para estes filtros.')+'</p>'
   }
   function controls(){
-    const bar=(name:string,options:string[],selected:number)=>`<div class="${name}">${options.map((v,i)=>`<button data-filter="${name}" data-value="${i}" aria-pressed="${i===selected}">${v}</button>`).join('')}</div>`
-    const chips=paranormal()?['Todos',...sections]:page===0?paths[group]:
-      page===2&&[0,3,4].includes(group)?['Todos','Ordem Paranormal','Sobrevivendo ao Horror']:
-      page===1&&source!==2?['Todos','1º Círculo','2º Círculo','3º Círculo','4º Círculo']:null
-    filters.innerHTML=(page===1&&!personal?bar('sources',['Ordem Paranormal','Sobrevivendo ao Horror','Personalizados'],source):'')+
+    const bar=(name:string,options:string[],selected:number)=>`<div class="${name}">${options.map((v,i)=>`<button data-filter="${name}" data-value="${i}" aria-pressed="${i===selected}">${clean(v)}</button>`).join('')}</div>`
+    const chips=paranormal()?['Todos',...sections]:page===0?(group===3?null:paths[group]):
+      page===2?null:
+      page===1&&source!==bookNames.length?['Todos','1º Círculo','2º Círculo','3º Círculo','4º Círculo']:null
+    filters.innerHTML=(!personal?bar('sources',page===1?[...bookNames,'Personalizados']:['Todos',...bookNames],source):'')+
       bar('segments',page===1?[title,mine]:[title,mine,'Personalizados'],personal)+(!personal||page===2?bar('groups',groups[page],group):'')+
       (!personal&&chips?bar('chips',chips,sub):'')+
       (paranormal()?`<div class="powerTools"><span>Afinidade · ${clean(data.affinity||'Nenhuma')}</span>
         ${bar('powerFilters',['Todos os poderes','Adquiridos',data.rules?.trueAffinity?'Afinidade ativa':'Afinidade disponível'],statusFilter)}</div>`:'')
     const sources=filters.querySelector('.sources')
-    if(sources){
+    if(sources&&page===1){
       const note=document.createElement('div')
       note.className='sourceNote'
-      note.textContent=source===1?'Rituais de Sobrevivendo ao Horror.':source===2?'Rituais personalizados do catálogo local.':'Rituais do livro básico de Ordem Paranormal.'
+      note.textContent=bookNames[source]?'Rituais · '+bookNames[source]:'Rituais personalizados'
       sources.append(note)
     }
     feedback.textContent=''

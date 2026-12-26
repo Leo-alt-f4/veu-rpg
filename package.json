@@ -8,7 +8,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.ts",
-    "test": "node --test test.ts"
+    "test": "node --test test.ts books.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0"

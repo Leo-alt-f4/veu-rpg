@@ -2,6 +2,10 @@ import {records,validRecords,validDetails,type Details} from './records.ts'
 export type Attack=Details&{name:string,damage:string,critical:string,description?:string}
 import type {Adjustments} from './progression.ts'
 export const classes = ['Combatente','Especialista','Ocultista','Mundano','Sobrevivente']
+export const roleBases=new Map<string,number>()
+export const hiddenRoles=new Set<string>()
+export const baseIndex=(i:number)=>roleBases.get(classes[i])??i
+export const baseRole=(name:string)=>classes[roleBases.get(name)??classes.indexOf(name)]
 export const attributes = ['Agilidade','Força','Intelecto','Presença','Vigor']
 export const resources = ['Vida','Sanidade','Esforço']
 export const skills = 'Acrobacia Adestramento Artes Atletismo Atualidades Ciências Crime Diplomacia Enganação Fortitude Furtividade Iniciativa Intimidação Intuição Investigação Luta Medicina Ocultismo Percepção Pilotagem Pontaria Profissão Reflexos Religião Sobrevivência Tática Tecnologia Vontade'.split(' ')

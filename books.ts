@@ -1,0 +1,48 @@
+import {catalogs,paths,bookMeta} from './catalog.ts'
+import {origins,roles,bookNames} from './creation.ts'
+import {classes,roleBases,hiddenRoles} from './model.ts'
+import {powerElements} from './records.ts'
+
+export type BookRow={id:string,kind:number,revision:number,data:any,owner:string|null}
+export const books:BookRow[]=[]
+const core=classes.slice()
+const initialRoles=structuredClone(roles)
+const initialPaths=paths.map(list=>list.slice(0,1))
+const initialElements={...powerElements}
+export function installBooks(rows:BookRow[]){
+  books.splice(0,books.length,...rows)
+  const custom=rows.filter(r=>r.kind===6)
+  bookNames.splice(2,Infinity,...custom.map(r=>r.data.name))
+  classes.splice(0,classes.length,...core)
+  roles.splice(0,roles.length,...initialRoles)
+  roleBases.clear()
+  hiddenRoles.clear()
+  for(const k of Object.keys(powerElements))delete powerElements[k]
+  Object.assign(powerElements,initialElements)
+  origins.length=0
+  for(const list of catalogs)list.length=0
+  for(const i of [0,1,2,5])paths[i]=initialPaths[i].slice()
+  for(const {kind,data} of rows){
+    if(kind===6)continue
+    const index=custom.findIndex(r=>r.id===data.book)
+    if(typeof data.book==='string'&&index<0)continue
+    const d={...data,book:index<0?data.book:index+2}
+    if(kind===3)origins.push(d)
+    if(kind===4){
+      const i=core.indexOf(d.name)
+      if(classes.includes(d.name)&&roleBases.has(d.name)||/[<>&"]/.test(d.name))continue
+      if(i<0)classes.push(d.name)
+      if(d.archived)hiddenRoles.add(d.name)
+      roleBases.set(d.name,d.base)
+      roles[i<0?classes.length-1:i]=[d.summary,d.detail,d.power,d.prof]
+    }
+    if(kind===5)paths[d.group].push(d.name)
+    if(kind<3){
+      const {book,detail,element,symbol,...item}=d
+      bookMeta.set(item,d)
+      catalogs[kind].push(item)
+      if(kind===0&&element)powerElements[item.name]=element
+    }
+  }
+  for(const list of [...catalogs,origins])list.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))
+}

@@ -77,5 +77,18 @@ main .list{gap:12px;grid-template-columns:1fr}
   .variants{padding-left:22px}
 }
 @media(max-width:1060px){main section{gap:25px 3%}}
+header nav:has([data-action=books]){flex-wrap:wrap;height:auto;min-height:66px;padding:10px 0;gap:6px 16px}
+header nav:has([data-action=books]) button{font-size:clamp(14px,1.5vw,20px);max-width:100%;overflow-wrap:anywhere}
+.bookTabs,.wizard .books,.catalogModal .sources,.editorBooks .row{display:flex;gap:8px;flex-wrap:wrap}
+.bookTabs,.editorBooks .row{margin:14px 0}
+.editorBooks button,.editorBooks input,.editorBooks select,.editorBooks textarea{font:inherit;padding:10px;border-radius:5px;overflow-wrap:anywhere}
+.editorBooks label{display:grid;gap:6px;margin:12px 0;color:#ddd}
+.editorBooks input,.editorBooks select,.editorBooks textarea{background:#111;color:white;border:1px solid #555;width:100%;min-width:0}
+.editorBooks textarea{min-height:140px;resize:vertical}
+.editorBooks .row input{flex:1;min-width:140px}
+.editorBooks #resultsBooks button{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;text-align:left;margin:6px 0;background:#151515}
+.editorBooks #resultsBooks button:hover{background:#343438}
+.editorBooks small{max-width:50%;color:#bbb;text-align:right}
+.editorBooks output,.editorBooks #remove{color:#ffa7a7}
 @media(max-width:840px){main section{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:570px){main section{grid-template-columns:1fr;gap:18px}.agentActions{margin-bottom:20px}#filters{gap:5px}}

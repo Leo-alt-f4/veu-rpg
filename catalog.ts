@@ -235,7 +235,9 @@ for(const [kind,name,category,spaces,tag,source,description] of additionalGear){
 
 const horrorBook='Sobrevivendo ao Horror'
 const horrorPowerNames=new Set(["Espreitar da Besta","Instintos Sanguinários","Antecipar Vitalidade","Aura de Pavor","Absorver Conhecimento","Apatia Herege","Conexão Empática","Valer-se do Caos"])
+export const bookMeta=new WeakMap<Entry,any>()
 export function fromHorror(e:Entry){
+  if(bookMeta.has(e))return bookMeta.get(e).book===1
   return horrorGear.has(e.name)||e.description.endsWith(horrorBook)||horrorPowerNames.has(e.name)||
     (e.description.startsWith('Origem · ')&&origins.some(o=>o.book===1&&e.name===o.power))
 }
@@ -395,7 +397,7 @@ export function matches(e:Entry,page:number,group:number,sub:number){
     if(e.kind!==group)return false
     if(!sub)return true
     if(e.name==='Amuleto'||e.name==='Faixas da Vidência')return false
-    return sub===(horrorGear.has(e.name)?2:1)
+    return sub===(fromHorror(e)?2:1)
   }
   if(page===1)return (!group||e.description.includes(groups[1][group])||
     (group<=4&&e.name==='Amaldiçoar Arma'))&&(!sub||e.description.includes(sub+'º Círculo'))
@@ -829,6 +831,11 @@ export function ritualSymbol(name:string){
   return Object.hasOwn(ritualText,name)?ritualText[name].symbol:undefined
 }
 export function recordDescription(e:Entry,page:number){
+  if(bookMeta.has(e))return bookMeta.get(e).detail
+  if(page===0&&!e.description){
+    const match=catalogs[0].find(v=>v.name.toLowerCase()===e.name.toLowerCase())
+    if(match&&bookMeta.has(match))return bookMeta.get(match).detail
+  }
   if(page===0)return abilityDescription(e)
   const original=catalogs[page].find(v=>v.name===e.name&&(page===1||v.kind===e.kind))
   if(!original||e.description!==original.description)return e.description

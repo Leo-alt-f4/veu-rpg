@@ -5,7 +5,7 @@ import {addTemplate,collectTemplates} from './templates.ts'
 import {combatAttacks,type CombatAttack,gearEffects,powerSkillBonus,determination,rulesFor,syncLevel,base,defense,manual,prepare,recalculate} from './progression.ts'
 import {wizard,wheel,bio} from './wizard.ts'
 import {describe,splitDescription} from './creation.ts'
-import {classes,blank,attributes,resources,notes,skills,valid,type Agent,type Sheet} from './model.ts'
+import {hiddenRoles,classes,blank,attributes,resources,notes,skills,valid,type Agent,type Sheet} from './model.ts'
 import {readCris} from './import.ts'
 import {entry,elements,records,validRecords} from './records.ts'
 import {attackInfo,editRecord,popup,mountPanels} from './panels.ts'
@@ -125,7 +125,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   modal('',`${$('header').outerHTML}
   <form>${partial?`<p class="warn">${esc(a.texts[4])} Confira os valores antes de salvar.</p>`:''}
   <div class="identity"><button type="button" class="avatar" data-action="custom" aria-label="Escolher retrato" aria-haspopup="dialog"><img id="face" alt="Retrato" ${a.portrait?'src="'+a.portrait+'"':'hidden'}>${icon('user')}</button>
-  <div class="info">${textField('name')}${textField('player')}${textField('origin')}<label>Classe<select name="role">${options(classes,a.role)}</select></label></div>
+  <div class="info">${textField('name')}${textField('player')}${textField('origin')}<label>Classe<select name="role">${options(classes.filter(c=>c===a.role||!hiddenRoles.has(c)),a.role)}</select></label></div>
   <div class="row actions">${btn('custom','Personalização')}${btn('snapshot','Exportar ficha','upload','square')}<output id="saveState" aria-live="polite"></output>${agent?'':'<button id="accept" type="button" class="primary">Confirmar importação</button>'}</div></div>
   <div class="sheet"><div class="left">
   ${btn('modify','Editar atributos','pencil','square')}${wheel(a.stats)}
@@ -574,6 +574,13 @@ document.onclick=async e=>{
       case 'parse':editor(readCris($('#html').value),undefined,true);break
       case 'dice':dicePanel();break
       case 'customLibrary':customLibrary();break
+      case 'books':
+      case 'adminBooks':{
+        const admin=await (await import('./web.ts')).loadBooks()
+        if(id==='adminBooks'&&!admin)throw Error('Acesso restrito.')
+        ;(await import('./admin.ts')).adminPanel(id==='books'?String(accountId):null)
+        break
+      }
       case 'stat':{
         const g=gearEffects(draft)
         roll(attributes[i],draft.stats[i]+g.dice(i),g.attribute(i));break
@@ -645,6 +652,20 @@ document.onkeydown=e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement&
 
 type Account={id:number|string,name:string,revision:number,library:ReturnType<typeof readLibrary>}
 async function enter(user:Account){
+  if(online){
+    const admin=await (await import('./web.ts')).loadBooks()
+    const personal=document.createElement('button')
+    personal.textContent='Meus livros'
+    personal.dataset.action='books'
+    $('nav [data-action=dice]').before(personal)
+    $('#role').innerHTML='<option value="">Todas as classes</option>'+options(classes)
+    if(admin){
+      const control=document.createElement('button')
+      control.textContent='Administração'
+      control.dataset.action='adminBooks'
+      $('nav [data-action=dice]').before(control)
+    }
+  }
   accountId=user.id
   libraryRevision=user.revision
   connectLibrary(user.library,async lists=>{

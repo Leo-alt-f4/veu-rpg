@@ -1,6 +1,7 @@
 import {autoValues} from './progression.ts'
+export const bookNames=['Ordem Paranormal','Sobrevivendo ao Horror']
 import {entry} from './records.ts'
-import {blank,classes,skills,type Sheet} from './model.ts'
+import {blank,baseIndex,classes,skills,type Sheet} from './model.ts'
 
 const rows=`Acadêmico|Ciências Investigação|Saber é Poder
 Agente de Saúde|Intuição Medicina|Técnica Medicinal
@@ -93,16 +94,17 @@ export function initial(stats:number[],origin:number,role:number,choices:string[
   a.stats=[...stats]
   a.origin=o.name
   a.role=classes[role]
-  a.nex=role>=3?0:5
-  if(role===3)a.level=0
+  const base=baseIndex(role)
+  a.nex=base>=3?0:5
+  if(base===3)a.level=0
   const int=stats[2]
   a.prof=roles[role][3]
   a.extra=o.name==='Policial'?2:0
   a.records.lists[0]=[o.power,...roles[role][2].split(' e ')].map(name=>entry(name))
-  const fixed=[...o.trained,...(role===2?['Ocultismo','Vontade']:[]),...choices]
+  const fixed=[...o.trained,...(base===2?['Ocultismo','Vontade']:[]),...choices]
   for(const name of fixed)a.skills[skills.indexOf(name)].training=5
   autoValues(a)
-  const pending=2+[3,7,5,1,1][role]+int-new Set(fixed).size
+  const pending=2+[3,7,5,1,1][base]+int-new Set(fixed).size
   if(pending>0)a.texts[4]='Treinos a definir com o mestre ou na ficha: '+pending+'.'
   return a
 }

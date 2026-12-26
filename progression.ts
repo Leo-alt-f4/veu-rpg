@@ -1,4 +1,4 @@
-import {skills,examples,type Sheet,type Attack} from './model.ts'
+import {skills,baseRole,examples,type Sheet,type Attack} from './model.ts'
 
 import {powerRank,protection,records,totals,type Entry} from './records.ts'
 
@@ -230,11 +230,11 @@ export function base(a:Sheet){
   const g=gearEffects(a)
   const origin=a.origin.trim().toLocaleLowerCase('pt-BR')
   const student=origin==='universitário'
-  const novice=a.level===0||a.role==='Mundano'
-  const survivor=a.role==='Sobrevivente'&&!novice
+  const novice=a.level===0||baseRole(a.role)==='Mundano'
+  const survivor=baseRole(a.role)==='Sobrevivente'&&!novice
   const n=novice?0:survivor?Math.min(a.level,5):a.level
-  const [life,hpStep,sanity,sanStep,effort]=a.role==='Combatente'?[20,4,12,3,2]:
-    a.role==='Especialista'?[16,3,16,4,3]:[12,2,20,5,4]
+  const [life,hpStep,sanity,sanStep,effort]=baseRole(a.role)==='Combatente'?[20,4,12,3,2]:
+    baseRole(a.role)==='Especialista'?[16,3,16,4,3]:[12,2,20,5,4]
   // VIG e PRE entram com sinal a cada nível, ou uma vez para mundanos e sobreviventes.
   const multiplier=novice||survivor?1:n
   let pv=(novice?8:survivor?8+2*(n-1):life+(n-1)*hpStep)+multiplier*vig
@@ -275,9 +275,9 @@ export function autoValues(a:Sheet){
 }
 export function determination(a:Sheet){
   const pre=a.stats[3]
-  if(!a.level||a.role==='Mundano')return clamp(4+pre)
-  if(a.role==='Sobrevivente')return clamp(4+pre+2*(Math.min(5,a.level)-1))
-  const step=a.role==='Combatente'?3:a.role==='Especialista'?4:5
+  if(!a.level||baseRole(a.role)==='Mundano')return clamp(4+pre)
+  if(baseRole(a.role)==='Sobrevivente')return clamp(4+pre+2*(Math.min(5,a.level)-1))
+  const step=baseRole(a.role)==='Combatente'?3:baseRole(a.role)==='Especialista'?4:5
   return clamp(step*(a.level+1)+pre*a.level)
 }
 export function rulesFor(a:Sheet){
