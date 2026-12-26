@@ -1,6 +1,7 @@
 import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,totals,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
 import {bookNames} from './creation.ts'
 import {descriptionEditor,rich} from './rich-editor.ts'
+import {abilityLabel,syncTrail} from './trails.ts'
 import {canEditBook} from './books.ts'
 import {bookMeta,recordDescription as description,ritualSymbol,protection,catalogs,groups,paths,matches,fromHorror} from './catalog.ts'
 import {clean} from './wizard.ts'
@@ -32,7 +33,10 @@ function inventory(a:Sheet){
 }
 function powerTag(e:Entry,data:Records,catalog=false){
   const element=elementOf(e.name)
-  if(!element)return ''
+  if(!element){
+    const label=abilityLabel(e)
+    return label?'<span class="powerTag">'+clean(label)+'</span>':''
+  }
   const rank=powerRank(data,e.name)
   const state=rank===2?'Afinidade ativa':catalog&&rank===1&&data.affinity===element?'Adquirir afinidade':catalog&&rank?'Já adquirido':'Base'
   return '<span class="powerTag">'+element+' · '+state+'</span>'
@@ -275,7 +279,7 @@ function card(e:Entry,i:number,page:number,open:boolean,data:Records){
     <summary>${summary(e,page,data)}</summary>
     ${page===2&&conditionLabel(e)?`<label class="condition"><input data-key="activeEffect" type="checkbox" ${e.equipped?'':'disabled'} ${e.activeEffect?'checked':''}> ${clean(conditionLabel(e)!)}</label>`:''}
     <div class="readRecord">${detailView(e,page,data)}
-    <div class="recordActions">${button('remove','Remover','danger')}${weapon?button('roll0',icon('dice')+' Dano'):''}${e.bookEntry&&canEditBook(e.bookEntry)?button('sourceEdit','Editar no livro','editLink'):''}${button('edit',e.bookEntry?'Editar na ficha':'Editar','editLink')}</div></div>
+    <div class="recordActions">${e.autoPath?'<small>Automático · Trilha</small>':button('remove','Remover','danger')}${weapon?button('roll0',icon('dice')+' Dano'):''}${e.bookEntry&&canEditBook(e.bookEntry)?button('sourceEdit','Editar no livro','editLink'):''}${e.autoPath?'':button('edit',e.bookEntry?'Editar na ficha':'Editar','editLink')}</div></div>
     </details><div class="variants">${rolls(e,page)}</div>
     ${page===2?`<input class="equipped" type="checkbox" data-key="equipped" aria-label="Equipado" title="Equipado" ${e.equipped?'checked':''}>`:''}</div>`
 }
@@ -333,7 +337,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       const over=categories.slice(1).filter((c,i)=>count[i]>grade.limits[i])
       find('.alerts').textContent=[bag?'Mochila Militar · capacidade total '+max:'',over.length?'Acima do limite nas categorias '+over.join(', '):'',load>max?'Carga excedida':''].filter(Boolean).join(' · ')
     }
-    updates.push(update)
+    updates.push(page===0?()=>{if(syncTrail(a))render();else update()}:update)
     function applyFilter(){
       root.querySelectorAll<HTMLElement>('.record').forEach((el,i)=>el.hidden=!fold(list[i].name).includes(fold(filter.value)))
     }
@@ -386,6 +390,8 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
         openCatalog(page,[a,...library],e=>{
           if(page===0){
             const previous=base(a)
+            if(list.some(item=>item.autoPath&&item.name===e.name))return 'Poder já concedido pela trilha.'
+            delete e.autoPath
             const error=addAbility(data,e)
             if(error)return error
             if(elementOf(e.name))powersChanged(previous)
@@ -450,6 +456,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
         const previous=page===2||power?base(a):null
         if(downgrade)item.quantity--
         else list.splice(index,1)
+        if(page===0)syncTrail(a)
         if(previous)powersChanged(previous)
         render()
         onChange()
@@ -471,6 +478,10 @@ export function popup(title:string,content:string){
   return modal
 }
 function preview(e:Entry,page:number){
+  if(page===0){
+    const label=abilityLabel(e)
+    return clean(e.name)+(label?'<span class="powerTag">'+clean(label)+'</span>':'')
+  }
   if(page!==2)return clean(e.name)
   const parts=e.description.split('\n\n')[0].split(' · ')
   const style=parts[0].startsWith('Armas ')?parts.shift():''

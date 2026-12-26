@@ -15,7 +15,7 @@ export function templateKey(e:Entry,page:number){
     e.critical,e.rolls,fields,e.extras??[],e.image??''])
 }
 export function fromCatalog(e:Entry,page:number){
-  if(e.bookEntry)return true
+  if(e.autoPath||e.bookEntry)return true
   const name=nameKey(e.name)
   if(page===0&&!e.description.trim()&&!e.image&&starters.has(name))return true
   return catalogs[page].some(c=>{
@@ -38,7 +38,7 @@ export function linkTemplates(lists:Entry[][],sheets:Sheet[]){
   for(const sheet of sheets)sheet.records?.lists.forEach((entries,page)=>{
     if(!ids[page].size)return
     for(const e of entries){
-      if(e.templateId||e.bookEntry)continue
+      if(e.templateId||e.autoPath||e.bookEntry)continue
       const id=ids[page].get(templateKey(e,page))
       if(id&&!fromCatalog(e,page))e.templateId=id
     }

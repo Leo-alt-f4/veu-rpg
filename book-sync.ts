@@ -24,7 +24,7 @@ export function syncBooks(sheets:Sheet[]){
         if(!source||e.bookEntry&&(e.bookRevision??0)>=source.bookRevision!)return
         if(!previous){previous=base(sheet);prepare(sheet)}
         list[i]={...structuredClone(source),description:recordDescription(source,page)??'',
-          quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect}
+          autoPath:e.autoPath,quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect}
         changed=true
       })
     })

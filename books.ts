@@ -58,6 +58,7 @@ export function installBooks(rows:BookRow[]){
     if(kind===5)paths[d.group].push(d.name)
     if(kind<3){
       const {book,detail,element,symbol,...item}=d
+      delete item.autoPath
       delete item.bookEntry
       delete item.bookRevision
       delete item.templateId

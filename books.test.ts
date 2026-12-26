@@ -6,6 +6,49 @@ import {catalogs,recordDescription,paths,matches} from './catalog.ts'
 import {bookNames,origins,initial} from './creation.ts'
 import {valid,classes} from './model.ts'
 import {entry} from './records.ts'
+import {blank} from './model.ts'
+import {syncTrail,trailsFor,abilityLabel} from './trails.ts'
+import {rulesFor} from './progression.ts'
+
+test('progressão em todas as trilhas, por nível e NEX, sem duplicar',()=>{
+  installBooks(rows.map((r,i)=>({...r,id:String(i),owner:null,revision:1})))
+  const a=blank()
+  const rules=rulesFor(a)
+  for(const role of classes){
+    a.role=role
+    for(const path of trailsFor(role)){
+      a.path=path
+      const thresholds=role==='Sobrevivente'?[2,4]:[2,8,13,20]
+      for(const separate of [true,false]){
+        rules.separate=separate
+        for(const level of [0,1,2,4,7,8,12,13,19,20,2]){
+          a.level=separate?level:0
+          a.nex=separate?0:Math.min(99,level*5)
+          syncTrail(a)
+          assert.equal(syncTrail(a),false)
+          assert.equal(a.records.lists[0].length,thresholds.filter(n=>n<=level).length,path)
+          assert.ok(a.records.lists[0].every(e=>abilityLabel(e).startsWith(path+' · ')))
+        }
+      }
+    }
+  }
+})
+
+test('preserva poderes adicionados à mão ao trocar ou limpar a trilha',()=>{
+  const a=blank()
+  a.path='Guerreiro'
+  a.level=20
+  const manual=entry('Revidar')
+  a.records.lists[0].push(manual)
+  syncTrail(a)
+  assert.equal(a.records.lists[0].length,4)
+  a.path='Aniquilador'
+  syncTrail(a)
+  assert.equal(a.records.lists[0].length,5)
+  a.path=''
+  syncTrail(a)
+  assert.deepEqual(a.records.lists[0],[manual])
+})
 
 test('catálogo remoto, filtros e livro privado sem duplicar ao recarregar',()=>{
   const source=rows.map((r,i)=>({...r,id:String(i),owner:null,revision:1}))

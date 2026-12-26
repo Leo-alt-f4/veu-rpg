@@ -1,3 +1,4 @@
+import {syncTrail,trailsFor} from './trails.ts'
 import {autosave} from './autosave.ts'
 import {testRoll,criticalRange,damageRoll,rollSum} from './progression.ts'
 import {customLibrary,readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './panels.ts'
@@ -116,6 +117,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   prepare(draft)
   const a=draft
   const rules=rulesFor(a)
+  const pathChanged=syncTrail(a)
   const textField=(k:keyof typeof fields)=>`<label>${fields[k]}<input name="${k}" maxlength="100" ${k==='name'?'required':''} value="${esc(a[k])}"></label>`
   const nums=(start:number)=>Object.keys(numbers).slice(start,start+4).map(key=>{
     const k=key as keyof typeof numbers
@@ -124,7 +126,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   modal('',`${$('header').outerHTML}
   <form>${partial?`<p class="warn">${esc(a.texts[4])} Confira os valores antes de salvar.</p>`:''}
   <div class="identity"><button type="button" class="avatar" data-action="custom" aria-label="Escolher retrato" aria-haspopup="dialog"><img id="face" alt="Retrato" ${a.portrait?'src="'+a.portrait+'"':'hidden'}>${icon('user')}</button>
-  <div class="info">${textField('name')}${textField('player')}${textField('origin')}<label>Classe<select name="role">${options(classes.filter(c=>c===a.role||!hiddenRoles.has(c)),a.role)}</select></label></div>
+  <div class="info">${textField('name')}${textField('player')}${textField('origin')}<label>Classe<select name="role">${options(classes.filter(c=>c===a.role||!hiddenRoles.has(c)),a.role)}</select></label><label>Trilha<select name="path" aria-label="Trilha"></select></label></div>
   <div class="row actions">${btn('custom','Personalização')}${btn('snapshot','Exportar ficha','upload','square')}<output id="saveState" aria-live="polite"></output>${agent?'':'<button id="accept" type="button" class="primary">Confirmar importação</button>'}</div></div>
   <div class="sheet"><div class="left">
   ${btn('modify','Editar atributos','pencil','square')}${wheel(a.stats)}
@@ -183,7 +185,10 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     },showStatus)
     showStatus('Salvo',false)
   }
-  if(agent)connect(agent)
+  if(agent){
+    connect(agent)
+    if(pathChanged)markChanged()
+  }
   else{
     $('#accept').onclick=async()=>{
       try{
@@ -196,6 +201,15 @@ function editor(source:Sheet,agent?:Agent,partial=false){
       }catch(err){toast(String(err))}finally{form.inert=false}
     }
   }
+  const trail=form.querySelector<HTMLSelectElement>('[name=path]')!
+  function showTrails(){
+    const choices=trailsFor(a.role)
+    if(a.path&&!choices.includes(a.path))choices.push(a.path)
+    trail.replaceChildren(new Option('Sem trilha',''),...choices.map(p=>new Option(p,p)))
+    trail.value=a.path
+    trail.disabled=!choices.length
+  }
+  showTrails()
   const updateView=()=>{
     document.documentElement.dataset.affinity=a.records.affinity||''
     const level=$<HTMLSelectElement>('[name=level]')
@@ -279,8 +293,12 @@ function editor(source:Sheet,agent?:Agent,partial=false){
       updateView()
       return
     }
+    if(input.name==='role'){
+      if(!trailsFor(a.role).includes(a.path))a.path=''
+      showTrails()
+    }
     manual(a,input.name)
-    if(/^(level|role|origin)$/.test(input.name)){
+    if(/^(level|role|origin|path)$/.test(input.name)){
       recalculate(a)
       updateView()
     }else{

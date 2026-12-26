@@ -1,5 +1,6 @@
 import {books,canEditBook,type BookRow} from './books.ts'
 import {descriptionEditor} from './rich-editor.ts'
+import {requirement} from './trails.ts'
 import {sharing} from './sharing.ts'
 import {bookTable,loadBooks,permissions,shareBook} from './web.ts'
 import {clean} from './wizard.ts'
@@ -100,9 +101,23 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
     if(page===0){
       const sections=[...paths.flatMap((p,i)=>i===3?[]:p), 'Poder paranormal','Poderes Gerais','Origem','Mundano']
       const group=select('Grupo ou trilha',sections,Math.max(0,sections.indexOf(d.description.split(' · ')[0])))
-      const info=field('Complemento do grupo',d.description.split(' · ').slice(1).join(' · '))
+      const parts=d.description.split(' · ').slice(1)
+      const milestone=parts.find((p:string)=>requirement(p))
+      const level=select('Nível da trilha',['Sem concessão automática',...Array.from({length:20},(_,i)=>'Nível '+(i+1)+' · NEX '+Math.min(99,(i+1)*5)+'%')],requirement(d.description)?.level??0)
+      const updateLevel=()=>{level.parentElement!.hidden=![0,1,2,5].some(i=>paths[i].slice(1).includes(sections[group.selectedIndex]))}
+      group.onchange=updateLevel
+      updateLevel()
+      const info=field('Complemento do grupo',parts.filter((p:string)=>p!==milestone).join(' · '))
       const el=select('Elemento',['Nenhum',...elements],elements.indexOf(d.element)+1)
-      read.push(()=>{d.description=[sections[group.selectedIndex],info.value.trim()].filter(Boolean).join(' · ');d.element=elements[el.selectedIndex-1]})
+      read.push(()=>{
+        const section=sections[group.selectedIndex]
+        const n=level.selectedIndex
+        const gate=level.parentElement!.hidden||!n?'':paths[5].includes(section)?'Estágio '+n:'NEX '+Math.min(n*5,99)+'%'
+        const extra=info.value.trim()
+        if(section!==d.description.split(' · ')[0]||n!==(requirement(d.description)?.level??0)||extra!==parts.filter((p:string)=>p!==milestone).join(' · '))
+          d.description=[section,extra,gate].filter(Boolean).join(' · ')
+        d.element=elements[el.selectedIndex-1]
+      })
     }
     if(page===1){
       const els=groups[1].slice(1)
