@@ -1,5 +1,6 @@
 import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,ritualDT,kinds,categories,ranks,type Entry} from '../../shared/agents/records.ts'
 import {trailEffects} from '../../shared/rules/trail-effects.ts'
+import {abilityFields,abilityKinds} from './ability-fields.ts'
 import {bookNames} from '../../shared/agents/creation.ts'
 import {descriptionEditor,rich} from '../ui/rich-editor.ts'
 import {abilityLabel,syncTrail} from '../../shared/rules/trails.ts'
@@ -33,14 +34,14 @@ function inventory(a:Sheet){
     <div class="types">Novo ${kinds.map((k,i)=>button('new'+i,k)).join('')}</div></div>`
 }
 function powerTag(e:Entry,data:Records,catalog=false){
-  const element=elementOf(e.name)
+  const element=elementOf(e)
   if(!element){
     const label=abilityLabel(e)
     return label?'<span class="powerTag">'+clean(label)+'</span>':''
   }
-  const rank=powerRank(data,e.name)
+  const rank=powerRank(data,e)
   const state=rank===2?'Afinidade ativa':catalog&&rank===1&&data.affinity===element?'Adquirir afinidade':catalog&&rank?'Já adquirido':'Base'
-  return '<span class="powerTag">'+element+' · '+state+'</span>'
+  return '<span class="powerTag">'+clean(abilityLabel(e)||element)+' · '+state+'</span>'
 }
 function summary(e:Entry,page:number,data:Records){
   const line=page!==2?'':e.kind===0?`Dano: <span>${clean(e.rolls[0]||'—')}</span>　Crítico: <span>${clean(e.critical||'—')}</span>`:
@@ -58,14 +59,14 @@ function detailView(e:Entry,page:number,data:Records,inCatalog=false){
     const split=line.indexOf(':')+1
     return '<div><span>'+clean(line.slice(0,split))+'</span> '+clean(line.slice(split).trim())+'</div>'
   }
-  if(page===0&&elementOf(e.name)){
+  if(page===0&&elementOf(e)){
     const [base,bonus]=body.split(/Afinidade:\s*/i,2)
-    const active=powerRank(data,e.name)===2
+    const active=powerRank(data,e)===2
     if(bonus){
       return '<div class="recordDetails">'+facts(e)+(inCatalog?powerTag(e,data,true):'')+
         '<p><span>Efeito base </span>'+rich(base.replace(/^Poder paranormal\s*/i,'').trim())+'</p>'+
         (inCatalog||active?'<p class="powerActive"><span>Afinidade </span>'+rich(bonus)+'</p>':'')+
-        (inCatalog&&!active?'<p>Com afinidade em '+elementOf(e.name)+', adquira este poder '+(data.rules?.trueAffinity?'uma vez':'duas vezes')+' para ativar o benefício.</p>':'')+
+        (inCatalog&&!active?'<p>Com afinidade em '+elementOf(e)+', adquira este poder '+(data.rules?.trueAffinity?'uma vez':'duas vezes')+' para ativar o benefício.</p>':'')+
         '</div>'
     }
   }
@@ -167,6 +168,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   const crit=item.critical.match(/^(?:(\d+)\s*\/?\s*)?(?:[x×](\d+))?$/i)
   const extra=attack?'Dano extra':gear&&[0,2,3].includes(kind)?'Melhorias':''
   let html=line(field('Nome*',item.name,300),gear&&kind===4?element:'')
+  if(page===0)html+='<div class="editLine abilityFields"></div>'
   if(weapon)html+=line(select('Proficiência',['Armas Simples','Armas Táticas','Armas Pesadas'],145),select('Tipo',['Corpo a Corpo','Arma de Disparo','Arma de Fogo'],150),select('Empunhadura',['Leve','Uma Mão','Duas Mãos']))
   if(attack||weapon){
     html+=line(field('Dano*',item.rolls[0]||'1d4',100),weapon?field('Dano secundário','',120):'',field('Crítico*',crit?.[1]||'20',65,'number'),field('Multiplicador*',crit?.[2]||'2',106,'number'))
@@ -191,6 +193,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   modal.querySelector<HTMLButtonElement>('.editFoot button')!.onclick=()=>modal.close()
   save.onclick=()=>form.requestSubmit()
   const input=(k:string)=>form.elements.namedItem(k) as HTMLInputElement
+  const readAbility=page===0?abilityFields(form.querySelector('.abilityFields')!,item):undefined
   for(const [k,min,max,step] of [...adjustmentSuffixes.map(s=>['Valor'+s,-999,999,1] as const),['Defesa*',-999,999,1],['Espaços*',0,999,.1],['Quantidade',1,999,1],['Crítico*',1,20,1],['Multiplicador*',1,100,1]] as const){
     if(input(k))Object.assign(input(k),{min,max,step,required:true})
   }
@@ -257,7 +260,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
       item.spaces=Number(take('Espaços*'))
     }
     for(const s of adjustmentSuffixes)if(values['Ajuste'+s]==='Nenhum'){delete values['Ajuste'+s];delete values['Valor'+s]}
-    item.fields=values
+    item.fields=readAbility?readAbility(values):values
     if(extra)item.extras=Array.from(form.querySelectorAll<HTMLInputElement>('.extraList input'),el=>el.value.trim()).filter(Boolean)
     if(weapon||attack){
       try{
@@ -309,7 +312,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
         automatic=data.rules?.trueAffinity
         affinity=data.affinity
         root.querySelectorAll<HTMLElement>('.record').forEach((row,i)=>{
-          if(!elementOf(list[i].name))return
+          if(!elementOf(list[i]))return
           row.querySelector('summary')!.innerHTML=summary(list[i],page,data)
           row.querySelector('.recordDetails')!.outerHTML=detailView(list[i],page,data)
         })
@@ -351,7 +354,11 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
     }
     updates.push(page===0?()=>{if(syncTrail(a))render();else update()}:update)
     function applyFilter(){
-      root.querySelectorAll<HTMLElement>('.record').forEach((el,i)=>el.hidden=!fold(list[i].name).includes(fold(filter.value)))
+      const query=fold(filter.value.trim())
+      root.querySelectorAll<HTMLElement>('.record').forEach((el,i)=>{
+        const e=list[i]
+        el.hidden=!fold(e.name+(page===0?' '+abilityLabel(e):'')).includes(query)
+      })
     }
     function render(open=-1){
       find('.entries').innerHTML=list.map((e,i)=>card(e,i,page,i===open,data)).join('')
@@ -406,7 +413,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
             delete e.autoPath
             const error=addAbility(data,e)
             if(error)return error
-            if(elementOf(e.name))powersChanged(previous)
+            if(elementOf(e))powersChanged(previous)
           }else{
             if(list.length>=500)return 'Limite de 500 registros nesta aba.'
             const before=page===2?base(a):null
@@ -416,13 +423,13 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
           filter.value=''
           render()
           onChange()
-          return page===0&&powerRank(data,e.name)===2?'Afinidade ativada · '+e.name:'Adicionado à ficha · '+e.name
+          return page===0&&powerRank(data,e)===2?'Afinidade ativada · '+e.name:'Adicionado à ficha · '+e.name
         })
       }else if(op.startsWith('new')||op==='edit'){
         const original=op==='edit'?list[index]:undefined
         if(!original&&list.length>=500)return notify('Limite de 500 registros nesta aba.')
         editRecord(page,original?.kind??n,original,async item=>{
-          const previous=page===2||page===0&&(elementOf(item.name)||elementOf(original?.name??''))?base(a):null
+          const previous=page===2||page===0&&(elementOf(item)||elementOf(original??''))?base(a):null
           const size=list.length
           if(original){
             if(!original.bookEntry&&(original.templateId||!fromCatalog(original,page))){
@@ -462,7 +469,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
         })
       }else if(op==='remove'){
         const item=list[index]
-        const power=page===0&&elementOf(item.name)
+        const power=page===0&&elementOf(item)
         const downgrade=power&&item.quantity>1
         if(item.name&&!confirm(downgrade?'Remover a segunda aquisição deste poder?':'Remover '+item.name+' desta ficha?'))return
         const previous=page===2||power?base(a):null
@@ -539,7 +546,7 @@ export function customLibrary(){
     create.textContent=['Nova habilidade','Novo ritual','Novo item'][page]
     const query=fold(input.value.trim())
     const visible=lists[page].map((e,i)=>({e,i}))
-      .filter(({e})=>fold(e.name+' '+e.description).includes(query))
+      .filter(({e})=>fold(e.name+' '+e.description+' '+Object.values(e.fields??{}).join(' ')).includes(query))
       .sort((a,b)=>byName(a.e,b.e))
     results.innerHTML=visible.map(({e,i})=>
       `<div class="catalogItem"><details><summary><div>${preview(e,page)}</div></summary>${detailView(e,page,records())}</details>
@@ -594,7 +601,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
   const paranormal=()=>page===0&&!personal&&group===4
   const bookLabel=(e:Entry)=>!personal&&page===0&&fromHorror(e)?'<span class="powerTag">Sobrevivendo ao Horror</span>':''
   function powerRow(e:Entry,i:number,expanded=false){
-    const {element,count,active,canUpgrade}=powerStatus(data,e.name)
+    const {element,count,active,canUpgrade}=powerStatus(data,e)
     const disabled=!!(element&&count&&!canUpgrade)
     const label=active?'Afinidade ativa':canUpgrade?'Adquirido · Pode ativar afinidade':
       count>1&&element?'Adquirido × 2 · Afinidade inativa':count?'Adquirido':''
@@ -617,6 +624,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
     const templates=personal===2||(!personal&&page===1&&source===bookNames.length)
     visible=(templates?[...custom,...catalogs[page].filter(e=>page===1&&e.description.startsWith('Personalizado'))]:personal?saved:catalogs[page]).filter(e=>{
       if(templates){
+        if(page===0&&group&&e.fields?.Categoria!==abilityKinds[group-1])return false
         if(page===2&&e.kind!==group)return false
         if(page===1&&group&&e.fields?.Elemento!==groups[1][group]&&!matches(e,page,group,0))return false
         return fold(e.name+' '+e.description+' '+Object.values(e.fields??{}).join(' ')).includes(q)
@@ -632,10 +640,10 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
     if(paranormal()){
       const rows=sections.map(()=>[] as string[])
       visible.forEach((e,i)=>{
-        const {element,count,canUpgrade}=powerStatus(data,e.name)
+        const {element,count,canUpgrade}=powerStatus(data,e)
         const section=sections.indexOf(element??'Outros')
         if(sub&&section!==sub-1)return
-        if(statusFilter===1&&!count||statusFilter===2&&!(data.rules?.trueAffinity?powerStatus(data,e.name).active:canUpgrade))return
+        if(statusFilter===1&&!count||statusFilter===2&&!(data.rules?.trueAffinity?powerStatus(data,e).active:canUpgrade))return
         rows[section].push(powerRow(e,i))
       })
       results.innerHTML=rows.map((items,i)=>items.length?
@@ -655,6 +663,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
       page===1&&source!==bookNames.length?['Todos','1º Círculo','2º Círculo','3º Círculo','4º Círculo']:null
     filters.innerHTML=(!personal?bar('sources',page===1?[...bookNames,'Personalizados']:['Todos',...bookNames],source):'')+
       bar('segments',page===1?[title,mine]:[title,mine,'Personalizados'],personal)+(!personal||page===2?bar('groups',groups[page],group):'')+
+      (personal===2&&page===0?bar('groups',['Todas',...abilityKinds],group):'')+
       (!personal&&chips?bar('chips',chips,sub):'')+
       (paranormal()?`<div class="powerTools"><span>Afinidade · ${clean(data.affinity||'Nenhuma')}</span>
         ${bar('powerFilters',['Todos os poderes','Adquiridos',data.rules?.trueAffinity?'Afinidade ativa':'Afinidade disponível'],statusFilter)}</div>`:'')
@@ -696,7 +705,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
       const row=b.closest('.catalogItem')!
       if(statusFilter===2)draw()
       else row.outerHTML=powerRow(e,Number(b.dataset.add),row.querySelector('details')!.open)
-    }else if(page===0&&elementOf(e.name)){
+    }else if(page===0&&elementOf(e)){
       const detail=b.closest('.catalogItem')!.querySelector('.recordDetails')!
       detail.outerHTML=detailView(e,page,library[0].records,true)
     }

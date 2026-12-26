@@ -27,26 +27,32 @@ export type Rules={independent?:number,trueAffinity?:boolean,separate:boolean,no
 export const elements=['Conhecimento','Energia','Sangue','Morte'] as const
 export type ElementName=typeof elements[number]
 export const powerElements:Record<string,ElementName>={}
-export function elementOf(name:string){
+export function elementOf(power:string|Entry){
+  if(typeof power!=='string'&&power.fields?.Categoria){
+    const selected=power.fields.Elemento as ElementName
+    return power.fields.Categoria==='Poder paranormal'&&elements.includes(selected)?selected:undefined
+  }
+  const name=typeof power==='string'?power:power.name
   return Object.hasOwn(powerElements,name)?powerElements[name]:undefined
 }
-export function powerStatus(data:Records|undefined,name:string){
-  const element=elementOf(name)
-  const count=data?.lists[0].reduce((total,e)=>total+(e.name===name?e.quantity:0),0)??0
+export function powerStatus(data:Records|undefined,power:string|Entry){
+  const name=typeof power==='string'?power:power.name
+  const element=elementOf(typeof power==='string'?data?.lists[0].find(e=>e.name===name)??name:power)
+  const count=data?.lists[0].reduce((total,e)=>total+(e.name===name&&elementOf(e)===element?e.quantity:0),0)??0
   const matches=!!element&&element===data?.affinity
   const automatic=!!data?.rules?.trueAffinity
   return {element,count,active:matches&&count>=(automatic?1:2),canUpgrade:matches&&!automatic&&count===1}
 }
-export function powerRank(data:Records|undefined,name:string){
+export function powerRank(data:Records|undefined,name:string|Entry){
   const {element,count,active}=powerStatus(data,name)
   return !element||!count?0:active?2:1
 }
 export function addAbility(data:Records,e:Entry){
   const list=data.lists[0]
-  const element=elementOf(e.name)
-  const existing=element&&list.find(v=>v.name===e.name)
+  const element=elementOf(e)
+  const existing=element&&list.find(v=>v.name===e.name&&elementOf(v)===element)
   if(existing){
-    const status=powerStatus(data,e.name)
+    const status=powerStatus(data,e)
     if(status.active)return 'Afinidade já ativa para este poder.'
     if(!status.canUpgrade)return 'Para ativar a afinidade, selecione '+element+'.'
     existing.quantity=2

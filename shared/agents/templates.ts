@@ -20,7 +20,7 @@ export function templateKey(e:Entry,page:number){
 export function fromCatalog(e:Entry,page:number){
   if(e.autoPath||e.bookEntry)return true
   const name=nameKey(e.name)
-  if(page===0&&!e.description.trim()&&!e.image&&isStarter(name))return true
+  if(page===0&&!e.description.trim()&&!e.image&&!Object.keys(e.fields??{}).length&&isStarter(name))return true
   return catalogs[page].some(c=>{
     if(nameKey(c.name)!==name||page===2&&c.kind!==e.kind)return false
     const body=normalize(e.description)

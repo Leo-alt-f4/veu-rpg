@@ -19,6 +19,11 @@ export function requirement(description:string){
 }
 
 export function abilityLabel(item:Entry){
+  const f=item.fields
+  if(f&&(f.Categoria||f.NEX||f.Nível)){
+    return [f.Categoria,f.Classe,f.Trilha,f.Origem,f.Elemento,
+      f.NEX&&'NEX '+f.NEX,f.Nível&&'Nível '+f.Nível].filter(Boolean).join(' · ')
+  }
   if(item.templateId)return ''
   const matches=catalogs[0].filter(c=>item.bookEntry?c.bookEntry===item.bookEntry:c.name===item.name)
   const source=matches.length===1?matches[0]:matches.find(c=>c===item||recordDescription(c,0)===item.description)
