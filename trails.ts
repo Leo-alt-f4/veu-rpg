@@ -29,6 +29,15 @@ export function abilityLabel(item:Entry){
   return req?group+' · '+req.label:group
 }
 
+export function unlockedPowers(a:Sheet){
+  if(!a.path||!trailsFor(a.role).includes(a.path))return []
+  return catalogs[0].filter(e=>{
+    if(!e.description.startsWith(a.path+' · '))return false
+    const req=requirement(e.description)
+    return req&&(a.records.rules?.separate===false?a.nex>=req.nex:a.level>=req.level)
+  }).sort((a,b)=>requirement(a.description)!.level-requirement(b.description)!.level)
+}
+
 export function syncTrail(a:Sheet){
   const list=a.records.lists[0]
   const available=trailsFor(a.role)
@@ -37,12 +46,7 @@ export function syncTrail(a:Sheet){
   const manual=list.filter(e=>!e.autoPath)
   const automatic:Entry[]=[]
   if(a.path){
-    const unlocked=catalogs[0].filter(e=>{
-      if(e.description.split(' · ')[0]!==a.path)return false
-      const req=requirement(e.description)
-      return req&&(a.records.rules?.separate===false?a.nex>=req.nex:a.level>=req.level)
-    }).sort((a,b)=>requirement(a.description)!.level-requirement(b.description)!.level)
-    for(const source of unlocked){
+    for(const source of unlockedPowers(a)){
       const same=(e:Entry)=>source.bookEntry&&source.bookEntry===e.bookEntry||e.name===source.name
       if(manual.some(same)||automatic.some(same))continue
       const old=list.find(e=>e.autoPath===a.path&&same(e))

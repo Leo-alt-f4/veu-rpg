@@ -88,6 +88,10 @@ dialog.portraitModal{width:min(390px,95vw);height:auto}
 .info label,.lines label{gap:8px}
 .info label>*,.lines label>*{flex:1}
 .info label>*{max-width:77%;margin-left:auto!important}
+.trailOptions:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 14px}
+.trailOptions label{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--accent-text)}
+.trailOptions select{max-width:165px;background:#181818;color:white;border:1px solid #555;padding:5px}
+.trailCategory,.trailDT,.trailCapacity{color:var(--accent-text);font-size:12px}
 .wide>form input,.wide>form select{background:transparent;color:white;border:0;border-bottom:1px solid #ddd;border-radius:0;height:23px;margin:0;padding:0 3px;font-size:13px;font-weight:600}
 .wide select option{background:#202020}
 .wide input[type=number]{appearance:textfield;text-align:center}

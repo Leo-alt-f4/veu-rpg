@@ -92,8 +92,10 @@ export function addAbility(data:Records,e:Entry){
 export function records(){
   return {affinity:undefined as ElementName|''|undefined,rules:undefined as Rules|undefined,prestige:0,dt:null as number|null,capacity:null as number|null,lists:[[],[],[]] as Entry[][]}
 }
-export type Records=ReturnType<typeof records>
+export type Records=ReturnType<typeof records>&{trailChoices?:Record<string,string>}
 export function validRecords(data:Records){
+  const picks=data?.trailChoices
+  if(picks!==undefined&&(!picks||typeof picks!=='object'||Array.isArray(picks)||Object.entries(picks).some(([k,v])=>k.length>100||typeof v!=='string'||v.length>100)))return false
   const int=(v:number,min=0,max=9999)=>Number.isInteger(v)&&v>=min&&v<=max
   const str=(v:string,max=100)=>typeof v==='string'&&v.length<=max
   const r=data?.rules
@@ -105,16 +107,17 @@ export function validRecords(data:Records){
       &&int(t.quantity,1,999)&&typeof t.equipped==='boolean'&&Number.isFinite(t.spaces)&&t.spaces>=0&&t.spaces<=999&&Number.isInteger(t.spaces*10)
       &&Array.isArray(t.rolls)&&t.rolls.length===3&&t.rolls.every(r=>str(r))))
 }
-export function totals(data:Records,force:number,rank:string){
+export function totals(data:Records,force:number,rank:string,category=(item:Entry)=>item.category,extra=0){
   const auto=ranks.filter(r=>r.min<=data.prestige).at(-1)!
   const grade=ranks.find(r=>r.name.toLowerCase()===rank.toLowerCase())||auto
   const count=[0,0,0,0]
   let load=0
   for(const item of data.lists[2]){
-    if(item.category)count[item.category-1]+=item.quantity
+    const effective=category(item)
+    if(effective)count[effective-1]+=item.quantity
     load+=item.spaces*item.quantity
   }
   const bag=data.lists[2].some(e=>e.equipped&&e.name==='Mochila Militar')?2:0
-  return {grade,count,load:Math.round(load*10)/10,max:(data.capacity??(force>0?5*force:2))+bag,bag}
+  return {grade,count,load:Math.round(load*10)/10,max:(data.capacity??(force>0?5*force:2))+bag+extra,bag}
 }
 export const ritualDT=(data:Records,turn:number,presence:number)=>data.dt??(10+turn+presence)

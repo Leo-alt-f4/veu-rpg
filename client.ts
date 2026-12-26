@@ -1,9 +1,11 @@
+import {trailOptions} from './trail-options.ts'
+import type {Records} from './records.ts'
 import {syncTrail,trailsFor} from './trails.ts'
 import {autosave} from './autosave.ts'
 import {testRoll,criticalRange,damageRoll,rollSum} from './progression.ts'
 import {customLibrary,readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './panels.ts'
 import {addTemplate,collectTemplates} from './templates.ts'
-import {combatAttacks,type CombatAttack,gearEffects,powerSkillBonus,determination,rulesFor,syncLevel,base,defense,manual,prepare,recalculate} from './progression.ts'
+import {offsets,combatAttacks,type CombatAttack,gearEffects,powerSkillBonus,determination,rulesFor,syncLevel,base,defense,manual,prepare,recalculate} from './progression.ts'
 import {wizard,wheel} from './wizard.ts'
 import {mountJournal} from './journal.ts'
 import {hiddenRoles,classes,blank,attributes,resources,notes,skills,valid,type Agent,type Sheet} from './model.ts'
@@ -114,10 +116,14 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   openAgent=agent?.id
   draft=structuredClone(source)
   draft.records??=records()
+  const prior=draft.path?base({...draft,path:''}):undefined
+  if(!draft.adjustments&&prior)draft.adjustments=offsets({...draft,path:''})
   prepare(draft)
   const a=draft
   const rules=rulesFor(a)
-  const pathChanged=syncTrail(a)
+  const originalTotals=JSON.stringify([a.max,a.block,a.dodge,a.turn,rules.maxPD])
+  if(prior)recalculate(a,false,prior)
+  const pathChanged=syncTrail(a)||originalTotals!==JSON.stringify([a.max,a.block,a.dodge,a.turn,rules.maxPD])
   const textField=(k:keyof typeof fields)=>`<label>${fields[k]}<input name="${k}" maxlength="100" ${k==='name'?'required':''} value="${esc(a[k])}"></label>`
   const nums=(start:number)=>Object.keys(numbers).slice(start,start+4).map(key=>{
     const k=key as keyof typeof numbers
@@ -128,6 +134,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   <div class="identity"><button type="button" class="avatar" data-action="custom" aria-label="Escolher retrato" aria-haspopup="dialog"><img id="face" alt="Retrato" ${a.portrait?'src="'+a.portrait+'"':'hidden'}>${icon('user')}</button>
   <div class="info">${textField('name')}${textField('player')}${textField('origin')}<label>Classe<select name="role">${options(classes.filter(c=>c===a.role||!hiddenRoles.has(c)),a.role)}</select></label><label>Trilha<select name="path" aria-label="Trilha"></select></label></div>
   <div class="row actions">${btn('custom','Personalização')}${btn('snapshot','Exportar ficha','upload','square')}<output id="saveState" aria-live="polite"></output>${agent?'':'<button id="accept" type="button" class="primary">Confirmar importação</button>'}</div></div>
+  <div class="trailOptions" hidden></div>
   <div class="sheet"><div class="left">
   ${btn('modify','Editar atributos','pencil','square')}${wheel(a.stats)}
   <div class="ruleOptions"><button type="button" class="edition" aria-haspopup="dialog">Regras Extras</button>
@@ -159,7 +166,6 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   mountJournal(form.querySelector('.journal')!,a.texts,markChanged)
   const updatePanels=mountPanels(a,markChanged,expression,toast,agents.filter(x=>x.id!==agent?.id),previous=>{
     recalculate(a,false,previous)
-    attacks()
     updateView()
   })
   const status=$('#saveState')
@@ -212,6 +218,15 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   showTrails()
   const updateView=()=>{
     document.documentElement.dataset.affinity=a.records.affinity||''
+    trailOptions(a,form.querySelector('.trailOptions')!,(key,v)=>{
+      const before=base(a)
+      const data:Records=a.records
+      ;(data.trailChoices??={})[key]=v
+      recalculate(a,false,before)
+      updateView()
+      markChanged()
+    })
+    attacks()
     const level=$<HTMLSelectElement>('[name=level]')
     level.value=String(a.level)
     level.parentElement!.hidden=!rules.separate
@@ -259,7 +274,6 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     toggle('noSanity','Jogando sem Sanidade','Substitui as barras de Sanidade e Esforço pela barra de Determinação.')
     toggle('trueAffinity','Afinidade Verdadeira','Ativa a afinidade dos poderes do elemento escolhido desde a primeira aquisição. Vale também para poderes já adquiridos.')
   }
-  attacks()
   updateView()
   const speed=$('[name=speed]')
   speed.title='Deslocamento efetivo em metros. Clique para editar o valor-base.'
@@ -273,7 +287,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     const last=path.pop()!
     const obj=path.reduce((o:any,k)=>o[k],a)
     if(input.type==='number'&&!input.validity.valid)return
-    if(input.name==='records.affinity'||/^stats\.[134]$/.test(input.name)){
+    if(input.name==='records.affinity'||/^stats\.\d$/.test(input.name)){
       const previous=base(a)
       obj[last]=input.type==='number'?Number(input.value):input.value
       recalculate(a,false,previous)
@@ -302,7 +316,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
       recalculate(a)
       updateView()
     }else{
-      if(/^(equipment|extra|stats\.0|skills\.(9|22)\.(training|other|attr))$/.test(input.name)){
+      if(/^(equipment|extra|current\.0|max\.0|skills\.(9|22)\.(training|other|attr))$/.test(input.name)){
         const b=base(a)
         for(const key of ['block','dodge'] as const){
           a[key]=Math.max(0,Math.min(9999,b[key]+a.adjustments![key]))
@@ -398,15 +412,19 @@ function calculate(){
   for(const [type,n] of gear.resist)notes.push('RD '+type+' '+n)
   gear.bonuses.forEach((n,i)=>{if(n)notes.push(skills[i]+' '+signed(n))})
   for(const label of ['PV','Sanidade','PE','PE por turno','Ataque','Dano'])if(gear.mod(label))notes.push(label+' '+signed(gear.mod(label)))
-  $('#effects').textContent=notes.length?'Equipamento · '+notes.join(' · '):''
+  $('#effects').textContent=notes.length?'Efeitos · '+notes.join(' · '):''
   $('#effects').hidden=!notes.length
-  draft.stats.forEach((v,i)=>$('[data-action=stat'+i+']').textContent=String(v))
+  gear.trail.stats.forEach((v,i)=>$('[data-action=stat'+i+']').textContent=String(v))
   $('#squares').textContent=(gear.speed/1.5).toLocaleString('pt-BR',{maximumFractionDigits:1})
   draft.skills.forEach((s,i)=>{
     const el=$('#bonus'+i)
     el.textContent=String(s.training+s.other+powerSkillBonus(draft,i)+gear.bonuses[i])
-    const dice=gear.dice(s.attr,skills[i])
-    el.title='Equipamento · '+signed(gear.bonuses[i])+' no teste e '+signed(dice)+'d20'
+    const attr=gear.trail.attr[i]
+    const selector=$<HTMLSelectElement>('[name="skills.'+i+'.attr"]')
+    selector.disabled=attr!==s.attr
+    selector.selectedIndex=attr
+    const dice=gear.dice(attr,skills[i])
+    el.title='Efeitos · '+signed(gear.bonuses[i])+' no teste e '+signed(dice)+'d20'
     el.classList.toggle('modified',!!gear.bonuses[i]||!!dice)
   })
 }
@@ -420,7 +438,7 @@ function updateAttackEffects(gear:ReturnType<typeof gearEffects>){
   document.querySelectorAll<HTMLElement>('#attacks summary').forEach((row,i)=>{
     const t=combat[i]
     const effects=gear.attack(t.name,t.damage,t.weapon??null)
-    const bonus=effects.damageBonus+(t.weapon&&t.fields?.['Atributo Dano']==='Força'?draft.stats[1]:0)
+    const bonus=effects.damageBonus+(t.trailDamage??0)+(t.weapon&&t.fields?.['Atributo Dano']==='Força'?gear.trail.stats[1]:0)
     row.querySelector('span')!.textContent=effects.damage+(bonus?signed(bonus):'')
     const mods=[effects.dice?signed(effects.dice)+'d20':'',effects.bonus?signed(effects.bonus):''].filter(Boolean)
     row.querySelector('small')!.textContent=[t.weapon?'Equipado · '+t.fields?.['Perícia']:'',mods.length?'Ataque '+mods.join(' '):''].filter(Boolean).join(' · ')
@@ -595,12 +613,12 @@ document.onclick=async e=>{
       }
       case 'stat':{
         const g=gearEffects(draft)
-        roll(attributes[i],draft.stats[i]+g.dice(i),g.attribute(i));break
+        roll(attributes[i],g.trail.stats[i]+g.dice(i),g.attribute(i));break
       }
       case 'roll':{
         const s=draft.skills[i]
         const g=gearEffects(draft)
-        roll(skills[i],draft.stats[s.attr]+g.dice(s.attr,skills[i]),s.training+s.other+powerSkillBonus(draft,i)+g.bonuses[i]);break
+        roll(skills[i],g.trail.stats[g.trail.attr[i]]+g.dice(g.trail.attr[i],skills[i]),s.training+s.other+powerSkillBonus(draft,i)+g.bonuses[i]);break
       }
       case 'plus':case 'minus':case 'less':case 'morePoints':
         if(i===3){
@@ -613,6 +631,10 @@ document.onclick=async e=>{
         draft.current[i]=Math.min(draft.max[i],Math.max(0,draft.current[i]+(id.startsWith('plus')?1:id.startsWith('less')?-5:id.startsWith('morePoints')?5:-1)))
         $('[name="current.'+i+'"]').value=String(draft.current[i])
         manual(draft,'current.'+i)
+        if(i===0&&draft.path==='Tropa de Choque'){
+          draft.dodge=Math.max(0,Math.min(9999,base(draft).dodge+draft.adjustments!.dodge))
+          $('[name=dodge]').value=String(draft.dodge)
+        }
         markChanged();calculate();break
       case 'tab':
         document.querySelectorAll<HTMLElement>('.panel').forEach((p,j)=>p.hidden=i!==j)
@@ -648,12 +670,12 @@ document.onclick=async e=>{
           const j=skills.indexOf(t.fields!['Perícia']),s=draft.skills[j]
           if(!s)return toast('Confira a perícia do ataque.')
           const modifier=s.training+s.other+powerSkillBonus(draft,j)+g.bonuses[j]+attackMod+Number(t.fields!['Ataque Bônus']||0)
-          const hit=testRoll(draft.stats[s.attr]+g.dice(s.attr,skills[j])+dice,modifier)
+          const hit=testRoll(g.trail.stats[g.trail.attr[j]]+g.dice(g.trail.attr[j],skills[j])+dice,modifier)
           critical=hit.natural>=range.margin
           attack=' · Ataque '+hit.total+'\n['+hit.dice.join(', ')+'] · Natural '+hit.natural+' · Margem '+range.margin+' · Bônus '+modifier
         }
-        const bonus=(draft.stats[attributes.indexOf(t.fields?.['Atributo Dano']??'')]??0)+damageBonus
-        const result=damageRoll(damage,t.extras??[],bonus,critical?range.multiplier:1)
+        const bonus=(t.trailDamage??0)+(g.trail.stats[attributes.indexOf(t.fields?.['Atributo Dano']??'')]??0)+damageBonus
+        const result=damageRoll(damage,t.extras??[],bonus,critical?range.multiplier:1,critical&&t.maximumCritical?()=>1-Number.EPSILON:Math.random)
         report(t.name+attack+'\n'+(critical?'CRÍTICO ×'+range.multiplier+' · ':'')+(secondary?'Dano alternativo ':'Dano ')+result.total+'\n'+result.detail)
         break
       }

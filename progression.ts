@@ -1,6 +1,7 @@
 import {skills,baseRole,examples,type Sheet,type Attack} from './model.ts'
 
-import {powerRank,protection,records,totals,type Entry} from './records.ts'
+import {trailEffects} from './trail-effects.ts'
+import {entry,powerRank,protection,type Entry} from './records.ts'
 
 const conditional=new Map<string,[string,string[],number]>([
   ['Faixas da Vidência',['Alcance médio ou menor',['Fortitude','Reflexos','Vontade'],10]],
@@ -38,7 +39,7 @@ export const adjustmentSuffixes=['',' 2',' 3',' 4']
 export const conditionLabel=(e:Entry)=>conditional.get(e.name)?.[0]
 const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
 const mods=(e:Entry,name:string)=>e.extras?.some(m=>normalized(m.trim())===name)
-export type CombatAttack=Attack&{weapon?:Entry,secondary?:string}
+export type CombatAttack=Attack&{weapon?:Entry,secondary?:string,maximumCritical?:boolean,trailDamage?:number}
 
 export function testRoll(count:number,bonus:number,random=Math.random){
   if(!Number.isInteger(count)||count< -30||count>100||!Number.isFinite(bonus))throw Error('Confira a quantidade de dados e o bônus.')
@@ -82,6 +83,7 @@ export function damageRoll(main:string,extras:string[],bonus:number,multiplier:n
 
 // Os ataques de inventário são uma projeção da ficha, nunca entram no backup como ataques manuais.
 export function combatAttacks(a:Sheet):CombatAttack[]{
+  const trail=trailEffects(a)
   const result:CombatAttack[]=[...a.attacks]
   for(const weapon of a.records.lists[2]){
     if(!weapon.equipped||weapon.kind!==0)continue
@@ -97,12 +99,42 @@ export function combatAttacks(a:Sheet):CombatAttack[]{
       fields:{...fields,'Perícia':melee?'Luta':'Pontaria','Atributo Dano':strength?'Força':'Nenhum',
         'Melhorias':weapon.extras?.join(', ')||''}})
   }
-  return result
+  if(trail.third&&trail.element==='Sangue'){
+    result.push({name:'Mordida',damage:'1d8',critical:'20/x2',weapon:entry('Mordida',0),
+      fields:{'Perícia':'Luta','Atributo Dano':'Força','Tipo de Dano':'Perfuração'}})
+  }
+  return result.map(t=>{
+    const melee=t.fields?.['Perícia']==='Luta'
+    const info=[t.description,...Object.values(t.fields??{})].join(' ')
+    const long=/balas longas/i.test(info)
+    const firearm=long||/arma de fogo|balas curtas|cartuchos/i.test(info)
+    const chosen=!!trail.favorite&&t.name===trail.favorite
+    const favorite=trail.has('Máquina de Matar')&&chosen
+    const crit=criticalRange(t.critical)
+    const more=(s:string)=>s.replace(/^(\d*)d/i,(_,n)=>String(Number(n||1)+1)+'d')
+    const attack={...t}
+    let margin=trail.prey?1:0,multiplier=trail.prey?1:0
+    if(favorite||melee&&trail.has('Técnica Letal'))margin+=2
+    if(chosen&&trail.has('Técnica Secreta')&&trail.picks.destroy==='Sim')multiplier++
+    if(chosen&&trail.has('Técnica Sublime'))margin+=trail.picks.lethal==='+5 (4 PE)'?5:trail.picks.lethal==='+2 (2 PE)'?2:0
+    if(trail.has('Disparo Letal')&&trail.picks.aim==='Sim'&&!melee)margin+=2
+    if(margin||multiplier)attack.critical=Math.max(1,crit.margin-margin)+'/x'+(crit.multiplier+multiplier)
+    if(trail.sneak)attack.extras=[...t.extras??[],trail.sneak+'d6']
+    if(trail.has('Lâmina Maldita')&&trail.picks.cursed==='Sim'&&['Luta','Pontaria'].includes(t.fields?.['Perícia']??''))attack.fields={...t.fields,'Perícia':'Ocultismo'}
+    if(favorite){
+      attack.damage=more(t.damage)
+      if(t.secondary)attack.secondary=more(t.secondary)
+    }
+    if(long&&trail.has('Mira de Elite'))attack.trailDamage=trail.stats[2]
+    if(firearm&&trail.has('Atirar para Matar'))attack.maximumCritical=true
+    return attack
+  })
 }
 const value=(s?:string)=>s&&/^[+-]?\d{1,3}$/.test(s)?Number(s):0
 
 export function gearEffects(a:Sheet){
-  const worn=a.records?.lists[2].filter(e=>e.equipped)??[]
+  const trail=trailEffects(a)
+  const worn=a.records?.lists[2].filter(e=>e.equipped&&(!(trail.final&&trail.element==='Energia')||e.kind<2))??[]
   const names=new Set(worn.map(e=>e.name))
   const has=(name:string)=>names.has(name)
   const active=(name:string)=>worn.some(e=>e.name===name&&e.activeEffect)
@@ -113,11 +145,11 @@ export function gearEffects(a:Sheet){
     if(n>0)positive[i]=Math.max(positive[i],n)
     else negative[i]=Math.min(negative[i],n)
   }
-  const notes:string[]=[],resist=new Map<string,number>()
+  const {notes,resist}=trail
   const rd=(types:string,n:number)=>types.split(' ').forEach(t=>resist.set(t,Math.max(n,resist.get(t)??0)))
   let armor=0,shield=0,heavy=false,untrained=false
   const prof=normalized(a.prof)
-  const adjustable=new Map<string,number>()
+  const adjustable=trail.adjustments
   const weaponBonuses=new Map<Entry,{Ataque:number,Dano:number}>()
   let manualSkill=-1
   for(const e of worn){
@@ -179,7 +211,7 @@ export function gearEffects(a:Sheet){
   if(has('Traje Espacial'))rd('Químico',20)
   if(has('Traje hazmat'))rd('Químico',10)
   if(has('Faixas da Vidência'))notes.push('Cego além do alcance médio')
-  const {load,max,bag}=totals(a.records??records(),a.stats[1],a.rank)
+  const {load,max,bag}=trail.inventory
   const over=load>max
   if(over)notes.push('Sobrecarga · −5 Defesa, −3 m')
   if(bag)notes.push('Carga máxima +2')
@@ -187,9 +219,9 @@ export function gearEffects(a:Sheet){
   const attribute=(attr:number)=>active('Pérola de Sangue')&&[0,1,4].includes(attr)?5:0
   const digging=active('Pá')||active('Pé de cabra')
   const penalty=(heavy?5:0)+(over?5:0)
-  const bonuses=skills.map((_,i)=>positive[i]+negative[i]+(manualSkill===i&&!a.skills[i].training?5:0)
+  const bonuses=skills.map((_,i)=>positive[i]+negative[i]+trail.bonuses[i]+trail.tests[i]+(manualSkill===i&&!a.skills[i].training?5:0)
     +attribute(a.skills[i].attr)-([0,6,10].includes(i)?penalty:0))
-  const dice=(attr:number,name='')=>(untrained&&attr<2?-2:0)
+  const dice=(attr:number,name='')=>(trail.dice[skills.indexOf(name)]??0)+(untrained&&attr<2?-2:0)
     -(has('Retalho Tenebroso')&&['Diplomacia','Enganação','Intimidação'].includes(name)?2:0)
     +(active('Espelho Refletor')&&name==='Percepção'?1:0)
     -(active('Óculos de Visão Noturna')&&['Fortitude','Reflexos','Vontade'].includes(name)?1:0)
@@ -206,11 +238,11 @@ export function gearEffects(a:Sheet){
         ?damage.replace(/^(\d*)d/i,(_,n)=>String(Number(n||1)+1)+'d'):damage
     }
   }
-  const protectionBonus=armor+shield+mod('Defesa')+(active('Cão Adestrado')?2:0)
-  const block=(has('Braçadeira Reforçada')?2:0)+(active('Faca Tática')?20:0)+mod('Bloqueio')
+  const protectionBonus=trail.defense+armor+shield+mod('Defesa')+(active('Cão Adestrado')?2:0)
+  const block=trail.block+(has('Braçadeira Reforçada')?2:0)+(active('Faca Tática')?20:0)+mod('Bloqueio')
   const dodge=(has('Bastão Policial')?1:0)+(active('Faixas da Vidência')?10:0)+mod('Esquiva')
-  return {defense:protectionBonus-(over?5:0),block,dodge,bonuses,manualSkill,dice,attack,attribute:(i:number)=>attribute(i)+(digging&&i===1?5:0),notes,resist,mod,has,active,
-    speed:clamp(a.speed+mod('Deslocamento')-(over?3:0)),armor:worn.filter(e=>e.kind===2).map(e=>e.name)}
+  return {trail,defense:protectionBonus-(over?5:0),block,dodge,bonuses,manualSkill,dice,attack,attribute:(i:number)=>attribute(i)+(digging&&i===1?5:0),notes,resist,mod,has,active,
+    speed:clamp((trail.final&&trail.element==='Energia'?12:a.speed)+mod('Deslocamento')-(over?3:0)),armor:worn.filter(e=>e.kind===2).map(e=>e.name)}
 }
 
 
@@ -223,11 +255,11 @@ export function powerSkillBonus(a:Sheet,i:number){
 export type Adjustments={max:number[],block:number,dodge:number,turn:number}
 const clamp=(n:number)=>Math.max(0,Math.min(9999,n))
 export function defense(a:Sheet,g=gearEffects(a)){
-  return 10+g.defense+a.stats[0]+a.equipment+a.extra+(powerRank(a.records,'Precognição')?2:0)
+  return 10+g.defense+g.trail.stats[0]+a.equipment+a.extra+(powerRank(a.records,'Precognição')?2:0)
 }
 export function base(a:Sheet){
-  const [,, ,pre,vig]=a.stats
   const g=gearEffects(a)
+  const {effort:pre,stats:[,,,,vig],pv:lifeBonus,pe:effortBonus}=g.trail
   const origin=a.origin.trim().toLocaleLowerCase('pt-BR')
   const student=origin==='universitário'
   const novice=a.level===0||baseRole(a.role)==='Mundano'
@@ -237,9 +269,9 @@ export function base(a:Sheet){
     baseRole(a.role)==='Especialista'?[16,3,16,4,3]:[12,2,20,5,4]
   // VIG e PRE entram com sinal a cada nível, ou uma vez para mundanos e sobreviventes.
   const multiplier=novice||survivor?1:n
-  let pv=(novice?8:survivor?8+2*(n-1):life+(n-1)*hpStep)+multiplier*vig
+  let pv=lifeBonus+(novice?8:survivor?8+2*(n-1):life+(n-1)*hpStep)+multiplier*vig
   let san=novice?8:survivor?8+2*(n-1):sanity+sanStep*(n-1)
-  let pe=(novice?1:survivor?n+1:n*effort)+multiplier*pre
+  let pe=effortBonus+(novice?1:survivor?n+1:n*effort)+multiplier*pre
   const levels=survivor?0:n
   if(origin==='desgarrado')pv+=levels
   if(origin==='mergulhador')pv+=5
@@ -250,8 +282,8 @@ export function base(a:Sheet){
   if(student)pe+=Math.max(1,Math.ceil(levels/2))
   const turn=clamp((survivor?1:n)+Number(student&&n>0)+g.mod('PE por turno'))
   const fort=a.skills[9],ref=a.skills[22]
-  const block=fort.training||g.manualSkill===9?fort.training+fort.other+powerSkillBonus(a,9)+g.bonuses[9]+g.block:g.mod('Bloqueio')
-  const dodge=ref.training||g.manualSkill===22?defense(a,g)+ref.training+ref.other+g.bonuses[22]+g.dodge:g.mod('Esquiva')
+  const block=fort.training||g.manualSkill===9?fort.training+fort.other+powerSkillBonus(a,9)+g.bonuses[9]-g.trail.tests[9]+g.block:g.mod('Bloqueio')+g.trail.block
+  const dodge=ref.training||g.manualSkill===22?defense(a,g)+ref.training+ref.other+g.bonuses[22]-g.trail.tests[22]+g.dodge:g.mod('Esquiva')
   // Preserve a penalidade até somar os ajustes manuais da ficha.
   const rawMax=[pv+g.mod('PV'),san+g.mod('Sanidade'),pe+g.mod('PE')]
   return {rawMax,max:rawMax.map(clamp),block:clamp(block),dodge:clamp(dodge),turn,pd:determination(a)}
@@ -274,7 +306,7 @@ export function autoValues(a:Sheet){
   a.adjustments=offsets(a)
 }
 export function determination(a:Sheet){
-  const pre=a.stats[3]
+  const pre=trailEffects(a).effort
   if(!a.level||baseRole(a.role)==='Mundano')return clamp(4+pre)
   if(baseRole(a.role)==='Sobrevivente')return clamp(4+pre+2*(Math.min(5,a.level)-1))
   const step=baseRole(a.role)==='Combatente'?3:baseRole(a.role)==='Especialista'?4:5
@@ -321,7 +353,8 @@ export function recalculate(a:Sheet,reset=false,previous?:ReturnType<typeof base
   a.overflow=max.map((v,i)=>clamp(spent[i]-v))
   a.max=max
   if(previous?.block!==b.block)a.block=clamp(b.block+mods.block)
-  if(previous?.dodge!==b.dodge)a.dodge=clamp(b.dodge+mods.dodge)
+  const dodge=a.path==='Tropa de Choque'?base(a).dodge:b.dodge
+  if(previous?.dodge!==dodge)a.dodge=clamp(dodge+mods.dodge)
   if(previous?.turn!==b.turn)a.turn=clamp(b.turn+mods.turn)
 }
 export function manual(a:Sheet,key:string){

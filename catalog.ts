@@ -1,5 +1,5 @@
 import {entry,powerElements,type Entry} from './records.ts'
-import {origins} from './creation.ts'
+import {origins} from './origins.ts'
 export const groups=[
  ['Combatente','Especialista','Ocultista','Origens','Poderes Paranormais'],
  ['Todos','Conhecimento','Energia','Morte','Sangue','Medo','Varia'],

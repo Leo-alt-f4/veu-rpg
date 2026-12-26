@@ -108,6 +108,30 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
       group.onchange=updateLevel
       updateLevel()
       const info=field('Complemento do grupo',parts.filter((p:string)=>p!==milestone).join(' · '))
+      const adjustments=['Nenhum','Defesa','Bloqueio','Esquiva','PV','Sanidade','PE','Deslocamento','PE por turno','Ataque','Dano',...skills]
+      const effects=document.createElement('details')
+      effects.innerHTML='<summary>Ajustes automáticos da trilha</summary><p>Use números negativos para penalidades. Os ajustes se somam aos efeitos já programados.</p>'
+      form.append(effects)
+      for(const suffix of ['',' 2',' 3',' 4']){
+        const key='Ajuste'+suffix,amount='Valor'+suffix
+        const mod=select(key,adjustments,Math.max(0,adjustments.indexOf(d.fields?.[key])))
+        const value=field(amount,d.fields?.[amount]??'0')
+        value.type='number'
+        value.min='-999'
+        value.max='999'
+        effects.append(mod.parentElement!,value.parentElement!)
+        read.push(()=>{
+          if(mod.selectedIndex>0){
+            if(level.parentElement!.hidden||!level.selectedIndex)throw Error('Selecione a trilha e o nível para aplicar ajustes.')
+            d.fields??={}
+            d.fields[key]=adjustments[mod.selectedIndex]
+            d.fields[amount]=value.value||'0'
+          }else if(d.fields){
+            delete d.fields[key]
+            delete d.fields[amount]
+          }
+        })
+      }
       const el=select('Elemento',['Nenhum',...elements],elements.indexOf(d.element)+1)
       read.push(()=>{
         const section=sections[group.selectedIndex]

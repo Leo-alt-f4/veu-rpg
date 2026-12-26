@@ -1,4 +1,5 @@
-import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,totals,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
+import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,ritualDT,kinds,categories,ranks,type Entry} from './records.ts'
+import {trailEffects} from './trail-effects.ts'
 import {bookNames} from './creation.ts'
 import {descriptionEditor,rich} from './rich-editor.ts'
 import {abilityLabel,syncTrail} from './trails.ts'
@@ -315,11 +316,20 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       }
       if(page===1){
         const dt=find<HTMLInputElement>('[data-key=dt]')
-        dt.placeholder=String(ritualDT({...data,dt:null},a.turn,a.stats[3]))
-        dt.title='Automática se vazio · 10 + PE por turno + Presença'
+        const trail=trailEffects(a)
+        dt.placeholder=String(ritualDT({...data,dt:null},a.turn,trail.stats[3])+trail.dt)
+        dt.title='Automática se vazio · 10 + PE por turno + Presença + bônus de trilha'
+        if(!root.querySelector('.trailDT'))dt.parentElement!.insertAdjacentHTML('beforeend','<output class="trailDT"></output>')
+        find('.trailDT').textContent=trail.dt&&data.dt!=null?'Total '+(data.dt+trail.dt):''
       }
       if(page!==2)return
-      const {grade,count,load,max,bag}=totals(data,a.stats[1],a.rank)
+      const trail=trailEffects(a)
+      const {grade,count,load,max,bag}=trail.inventory
+      root.querySelectorAll<HTMLElement>('.record summary').forEach((el,i)=>{
+        el.querySelector('.trailCategory')?.remove()
+        const category=trail.category(list[i])
+        if(category!==list[i].category)el.insertAdjacentHTML('beforeend','<small class="trailCategory">Categoria efetiva '+categories[category]+'</small>')
+      })
       const rank=find<HTMLSelectElement>('[data-key=rank]')
       rank.options[0].textContent=a.rank?'Automática':grade.name
       rank.title='Automática pelo prestígio ou escolha manual'
@@ -329,6 +339,8 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       weight.classList.toggle('excess',load>max)
       const cap=find<HTMLInputElement>('[data-key=capacity]')
       cap.placeholder=String(max)
+      if(!root.querySelector('.trailCapacity'))cap.parentElement!.insertAdjacentHTML('beforeend','<output class="trailCapacity"></output>')
+      find('.trailCapacity').textContent=data.capacity!=null&&data.capacity!==max?'Total '+max:''
       cap.title=bag?'Mochila Militar · +2 espaços':'Apague o valor para calcular pela Força'
       root.querySelectorAll('.quota output').forEach((box,i)=>{
         box.textContent=String([...grade.limits,...count][i])
