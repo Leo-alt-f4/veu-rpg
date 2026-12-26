@@ -27,13 +27,13 @@ function serialize(root:HTMLElement){
   return rich(simple)===rich(explicit)?simple:explicit
 }
 
-export function descriptionEditor(parent:HTMLElement,initial:string){
+export function descriptionEditor(parent:HTMLElement,initial:string,label='Descrição'){
   const toolbar=document.createElement('div'),area=document.createElement('div')
   toolbar.className='richTools'
   area.className='richArea'
   area.contentEditable='true'
   area.setAttribute('role','textbox')
-  area.setAttribute('aria-label','Descrição')
+  area.setAttribute('aria-label',label)
   area.setAttribute('aria-multiline','true')
   area.innerHTML=rich(initial)
   parent.append(toolbar,area)

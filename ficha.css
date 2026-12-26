@@ -183,9 +183,9 @@ dialog.diceModal{width:min(660px,96vw);height:min(650px,92dvh)}
 .tabs{justify-content:space-between;margin:0 0 20px;gap:1px}
 .tabs button{font-size:12px;text-transform:uppercase;color:#aaa;padding:2px;height:auto}
 .tabs button.active{color:white;border-bottom:1px solid var(--violet)}
-.journal label{display:block;font-size:14px;font-weight:600;margin-bottom:16px}
-.journal textarea{width:100%;margin-top:6px;min-height:90px;height:155px;resize:vertical}
-.journal textarea[data-part]{height:100px}
+.journal>div{font-size:14px;font-weight:600;margin-bottom:16px;min-width:0}
+.journal .richArea{min-height:155px;text-align:left}
+.journal .bioPart .richArea{min-height:100px}
 .wide .panel>input,.wide #expr{font-size:15px;font-weight:400;height:28px;margin:0}
 .panel>.row{margin:23px 0}
 .panel .square{color:white}

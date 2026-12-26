@@ -3,8 +3,8 @@ import {testRoll,criticalRange,damageRoll,rollSum} from './progression.ts'
 import {customLibrary,readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './panels.ts'
 import {addTemplate,collectTemplates} from './templates.ts'
 import {combatAttacks,type CombatAttack,gearEffects,powerSkillBonus,determination,rulesFor,syncLevel,base,defense,manual,prepare,recalculate} from './progression.ts'
-import {wizard,wheel,bio} from './wizard.ts'
-import {describe,splitDescription} from './creation.ts'
+import {wizard,wheel} from './wizard.ts'
+import {mountJournal} from './journal.ts'
 import {hiddenRoles,classes,blank,attributes,resources,notes,skills,valid,type Agent,type Sheet} from './model.ts'
 import {readCris} from './import.ts'
 import {entry,elements,records,validRecords} from './records.ts'
@@ -121,7 +121,6 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     const k=key as keyof typeof numbers
     return `<label>${numbers[k]}${numberField(k,a[k],9999,['equipment','extra'].includes(k)?-999:0)}</label>`
   }).join('')
-  const desc=splitDescription(a.texts[3])
   modal('',`${$('header').outerHTML}
   <form>${partial?`<p class="warn">${esc(a.texts[4])} Confira os valores antes de salvar.</p>`:''}
   <div class="identity"><button type="button" class="avatar" data-action="custom" aria-label="Escolher retrato" aria-haspopup="dialog"><img id="face" alt="Retrato" ${a.portrait?'src="'+a.portrait+'"':'hidden'}>${icon('user')}</button>
@@ -150,14 +149,12 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   <div class="tabs">${['Combate',...notes.slice(0,3),'Descrição e notas'].map((r,i)=>btn('tab'+i,r,'',i?'':'active')).join('')}</div>
   <div class="panel"><input type="search" id="filterAttacks" placeholder="Filtrar ataques"><div class="row"><input id="expr" placeholder="Rolar dados">${btn('throw','Rolar','dice','square')}</div>${btn('add','Novo Ataque')}<div id="attacks"></div></div>
   ${notes.slice(0,3).map(()=>'<div class="panel collection" hidden></div>').join('')}
-  <div class="panel journal" hidden>
-    ${desc?bio(desc):`<label>Descrição<textarea name="texts.3" maxlength="20000" placeholder="Descrição">${esc(a.texts[3])}</textarea></label>`}
-    <label>Anotações<textarea name="texts.4" maxlength="20000" placeholder="Anotações">${esc(a.texts[4])}</textarea></label>
-  </div>
+  <div class="panel journal" hidden></div>
   </div></div><footer>${btn('close','Voltar aos agentes')}</footer></form>`,true)
   dialog.querySelector('.head')!.remove()
   $('#filterAttacks').oninput=filterAttacks
   const form=$<HTMLFormElement>('form')
+  mountJournal(form.querySelector('.journal')!,a.texts,markChanged)
   const updatePanels=mountPanels(a,markChanged,expression,toast,agents.filter(x=>x.id!==agent?.id),previous=>{
     recalculate(a,false,previous)
     attacks()
@@ -170,6 +167,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     status.classList.toggle('warn',message.startsWith('Não salvo'))
   }
   function validate(){
+    if(a.texts[3].length>20000||a.texts[4].length>20000)throw Error('Descrição e anotações aceitam até 20.000 caracteres cada, incluindo a formatação.')
     if(!form.checkValidity())throw Error('Confira os campos numéricos e o nome.')
     if(!validRecords(a.records))throw Error('Confira nomes e quantidades nos cartões.')
     if(!valid(a))throw Error('Confira os pontos atuais e os máximos.')
@@ -254,11 +252,6 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   speed.onblur=()=>calculate()
   form.oninput=e=>{
     const input=e.target as HTMLInputElement
-    if(input.dataset.part){
-      a.texts[3]=describe(Array.from(form.querySelectorAll<HTMLTextAreaElement>('[data-part]'),v=>v.value))
-      markChanged()
-      return
-    }
     if(!input.name)return
     markChanged()
     const path=input.name.split('.')
