@@ -643,6 +643,10 @@ async function enter(user:Account){
     }
   }
   accountId=user.id
+  if(!online){
+    const {installBooks}=await import('../shared/books/books.ts')
+    installBooks(await request('books'))
+  }
   if(online)window.onhashchange=async()=>{
     if(!location.hash.startsWith('#livro='))return
     await (await import('./books/sharing.ts')).acceptBook(user.name)

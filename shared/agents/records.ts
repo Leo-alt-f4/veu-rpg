@@ -26,40 +26,7 @@ export function protection(e:Entry){
 export type Rules={independent?:number,trueAffinity?:boolean,separate:boolean,noSanity:boolean,pd:number,maxPD:number,bonus:number,overflow:number}
 export const elements=['Conhecimento','Energia','Sangue','Morte'] as const
 export type ElementName=typeof elements[number]
-export const powerElements:Record<string,ElementName>={
-  "Espreitar da Besta":"Sangue",
-  "Instintos Sanguinários":"Sangue",
-  "Antecipar Vitalidade":"Morte",
-  "Aura de Pavor":"Morte",
-  "Absorver Conhecimento":"Conhecimento",
-  "Apatia Herege":"Conhecimento",
-  "Conexão Empática":"Energia",
-  "Valer-se do Caos":"Energia",
-  "Expansão de Conhecimento": "Conhecimento",
-  "Percepção Paranormal": "Conhecimento",
-  "Precognição": "Conhecimento",
-  "Sensitivo": "Conhecimento",
-  "Visão do Oculto": "Conhecimento",
-  "Resistir a Conhecimento": "Conhecimento",
-  "Afortunado": "Energia",
-  "Campo Protetor": "Energia",
-  "Causalidade Fortuita": "Energia",
-  "Golpe de Sorte": "Energia",
-  "Manipular Entropia": "Energia",
-  "Resistir a Energia": "Energia",
-  "Anatomia Insana": "Sangue",
-  "Arma de Sangue": "Sangue",
-  "Sangue de Ferro": "Sangue",
-  "Sangue Fervente": "Sangue",
-  "Sangue Vivo": "Sangue",
-  "Resistir a Sangue": "Sangue",
-  "Encarar a Morte": "Morte",
-  "Escapar da Morte": "Morte",
-  "Potencial Aprimorado": "Morte",
-  "Potencial Reaproveitado": "Morte",
-  "Surto Temporal": "Morte",
-  "Resistir a Morte": "Morte"
-}
+export const powerElements:Record<string,ElementName>={}
 export function elementOf(name:string){
   return Object.hasOwn(powerElements,name)?powerElements[name]:undefined
 }

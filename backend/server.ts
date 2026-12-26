@@ -2,13 +2,16 @@ import {createAuth,ownerData} from './http/auth.ts'
 import {applyTemplates,linkTemplates} from '../shared/agents/templates.ts'
 import {records,validRecords,type Entry} from '../shared/agents/records.ts'
 import {openStore} from './storage/sqlite.ts'
+import {readLocalBooks} from './storage/books.ts'
+import {installBooks} from '../shared/books/books.ts'
 import {createServer} from 'node:http'
 import {serveAsset} from './http/assets.ts'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {valid} from '../shared/agents/model.ts'
 
-export function app(file:string,seed=false){
+export function app(file:string,seed=false,localBooks=readLocalBooks()){
+  if(localBooks.length)installBooks(localBooks)
   const store=openStore(file,seed)
   const {db,encode,transaction,insert,first,sheets,sync}=store
   const authenticate=createAuth(store)
@@ -46,6 +49,7 @@ export function app(file:string,seed=false){
       const user=session()
       if(!user||req.headers['x-veu-user']!==String(user.id))return send(401,'Entre novamente na sua conta.')
       const owner=Number(user.id)
+      if(req.method==='GET'&&url==='/api/books')return send(200,localBooks)
       if(req.method==='POST'&&url==='/api/logout'){
         db.prepare('DELETE FROM sessions WHERE token=?').run(token)
         res.setHeader('Set-Cookie','veu=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
@@ -91,8 +95,10 @@ export function app(file:string,seed=false){
   return server
 }
 if(import.meta.main){
+  const localBooks=readLocalBooks()
+  if(!localBooks.length)throw Error('Falta data/books.json. Consulte a seção Versão local do README.')
   const port=Number(process.env.PORT||4173)
   const file=process.env.VEU_TEST==='1'?':memory:':join(process.env.LOCALAPPDATA||homedir(),'veu-rpg.sqlite')
   console.log(file)
-  app(file,true).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/agentes'))
+  app(file,true,localBooks).listen(port,'127.0.0.1',()=>console.log('http://127.0.0.1:'+port+'/agentes'))
 }

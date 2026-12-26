@@ -6,7 +6,10 @@ import type {Sheet} from './model.ts'
 
 const normalize=(s:string)=>s.trim().replace(/\r\n?/g,'\n').normalize('NFC')
 const nameKey=(s:string)=>normalize(s).replace(/\s+/g,' ').toLocaleLowerCase('pt-BR')
-const starters=new Set([...origins.map(o=>o.power),...roles.flatMap(r=>r[2].split(' e '))].map(nameKey))
+function isStarter(name:string){
+  return origins.some(o=>nameKey(o.power)===name)||
+    roles.some(r=>r[2].split(' e ').some(power=>nameKey(power)===name))
+}
 
 // O estado de uso pertence à ficha, não à identidade do modelo.
 export function templateKey(e:Entry,page:number){
@@ -17,7 +20,7 @@ export function templateKey(e:Entry,page:number){
 export function fromCatalog(e:Entry,page:number){
   if(e.autoPath||e.bookEntry)return true
   const name=nameKey(e.name)
-  if(page===0&&!e.description.trim()&&!e.image&&starters.has(name))return true
+  if(page===0&&!e.description.trim()&&!e.image&&isStarter(name))return true
   return catalogs[page].some(c=>{
     if(nameKey(c.name)!==name||page===2&&c.kind!==e.kind)return false
     const body=normalize(e.description)

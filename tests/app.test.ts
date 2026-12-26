@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {bookTest} from './fixtures.ts'
 import assert from 'node:assert/strict'
 import {once} from 'node:events'
 import {join} from 'node:path'
@@ -126,7 +127,7 @@ test('dados combinam tipos, aceitam modificadores e recusam fórmulas inválidas
 import {powerElements,powerStatus,addAbility,powerRank,entry,records,totals,ritualDT,validRecords} from '../shared/agents/records.ts'
 import {abilityDescription,catalogs,groups,paths,matches,protection,recordDescription,ritualSymbol,fromHorror} from '../shared/books/catalog.ts'
 
-test('Sobrevivendo ao Horror mantém origens, trilhas, poderes e rituais separados',()=>{
+bookTest('Sobrevivendo ao Horror mantém origens, trilhas, poderes e rituais separados',()=>{
   const powers=catalogs[0].filter(fromHorror)
   const count=(group:number,sub=0)=>powers.filter(e=>matches(e,0,group,sub)).length
   assert.equal(origins.filter(o=>o.book===1&&o.story).length,20)
@@ -149,7 +150,7 @@ test('Sobrevivendo ao Horror mantém origens, trilhas, poderes e rituais separad
   }
 })
 
-test('detalhes de consulta preservam dados personalizados',()=>{
+bookTest('detalhes de consulta preservam dados personalizados',()=>{
   const item=(name:string)=>catalogs[2].find(e=>e.name===name)!
   assert.equal(protection(item('Escudo')),'+2')
   assert.match(recordDescription(item('Gadanho'),2),/ferramenta agrícola/)
@@ -164,7 +165,7 @@ test('detalhes de consulta preservam dados personalizados',()=>{
   assert.match(hate,/SANGUE 1[\s\S]*Discente \(\+2 PE\)[\s\S]*Verdadeiro \(\+5 PE\)/)
 })
 
-test('filtros dos três modais de adição',()=>{
+bookTest('filtros dos três modais de adição',()=>{
   const names=(page:number,group:number,sub=0)=>catalogs[page].filter(e=>matches(e,page,group,sub)).map(e=>e.name)
   groups.forEach((options,page)=>options.forEach((label,group)=>{
     assert.ok(names(page,group).length,label)
@@ -182,7 +183,7 @@ test('filtros dos três modais de adição',()=>{
 import {autosave} from '../frontend/services/autosave.ts'
 import {combatAttacks,gearEffects,powerSkillBonus,base,prepare,manual,recalculate,defense,rulesFor} from '../shared/rules/progression.ts'
 
-test('combate acompanha armas iguais sem modificar ataques manuais ou duplicar no backup',()=>{
+bookTest('combate acompanha armas iguais sem modificar ataques manuais ou duplicar no backup',()=>{
   const a=initial([1,3,2,2,1],0,0)
   a.attacks=[{name:'Espada',damage:'3d6',critical:'18/x3'}]
   const sword={...structuredClone(catalogs[2].find(e=>e.name==='Espada')!),equipped:true}
@@ -309,7 +310,7 @@ test('gastos e ajustes antigos sobrevivem à redução temporária do nível',()
   assert.equal(a.max[0],99)
 })
 test('origens, estágios e defesas dependem das entradas corretas',()=>{
-  const a=initial([2,2,3,1,1],12,0,['Pontaria','Fortitude'])
+  const a=initial([2,2,3,1,1],origins.findIndex(o=>o.name==='Lutador'),0,['Pontaria','Fortitude'])
   assert.equal(a.block,5)
   assert.equal(a.dodge,17)
   a.stats[0]++
@@ -366,7 +367,7 @@ test('catálogos e fichas anteriores à atualização',()=>{
   data.lists[2][0].category=5
   assert.ok(!validRecords(data))
 })
-test('inventário dos dois livros conserva dados e separa origens',()=>{
+bookTest('inventário dos dois livros conserva dados e separa origens',()=>{
   const items=catalogs[2]
   const find=(name:string)=>items.find(e=>e.name===name)!
   assert.equal(new Set(items.map(e=>e.name)).size,items.length)
@@ -404,7 +405,7 @@ test('prestígio, carga, quantidade, DT e ajustes manuais',()=>{
 })
 import {initial,origins,roles,remaining,describe,splitDescription} from '../shared/agents/creation.ts'
 
-test('46 origens e cinco classes geram fichas válidas',()=>{
+bookTest('46 origens e cinco classes geram fichas válidas',()=>{
   assert.equal(origins.length,46)
   for(const [i,o] of origins.entries()){
     for(const r of roles.keys()){
@@ -419,7 +420,7 @@ test('criação distribui nove pontos e preserva as quatro partes da descrição
   assert.equal(remaining([1,1,1,1,1]),4)
   assert.throws(()=>initial([4,1,2,1,1],0,0))
   assert.throws(()=>initial([1,1,1,1,1],0,0))
-  const a=initial([2,3,1,1,2],12,0,['Fortitude','Pontaria'])
+  const a=initial([2,3,1,1,2],origins.findIndex(o=>o.name==='Lutador'),0,['Fortitude','Pontaria'])
   assert.deepEqual(a.max,[22,12,3])
   assert.equal(a.skills.filter(s=>s.training).length,4)
   const parts=['A','B','Uma linha\nOutra linha','']
@@ -543,7 +544,7 @@ test('persistência, concorrência e restauração',async()=>{
   }
 })
 
-test('habilidades mostram efeitos sem sobrescrever as descrições personalizadas',()=>{
+bookTest('habilidades mostram efeitos sem sobrescrever as descrições personalizadas',()=>{
   for(const e of catalogs[0])assert.ok(abilityDescription(e).length>e.description.length,e.name)
   const heavy=catalogs[0].find(e=>e.name==='Armamento Pesado')!
   assert.match(abilityDescription(heavy),/proficiência com armas pesadas.*For 2/)
@@ -627,7 +628,7 @@ test('bônus de afinidade preservam gastos e não duplicam o efeito base',()=>{
   assert.equal(powerSkillBonus(a,9),0)
 })
 
-test('equipar, trocar e remover preserva ajustes e pontos gastos',()=>{
+bookTest('equipar, trocar e remover preserva ajustes e pontos gastos',()=>{
   const a=initial([1,3,2,2,1],0,0)
   a.name='Teste'
   a.skills[22].training=5
@@ -665,7 +666,7 @@ test('equipar, trocar e remover preserva ajustes e pontos gastos',()=>{
   assert.equal(gearEffects(a).bonuses[10],0)
 })
 
-test('mochila, sobrecarga, perícia vinculada e efeito condicional',()=>{
+bookTest('mochila, sobrecarga, perícia vinculada e efeito condicional',()=>{
   const a=initial([3,1,2,2,1],0,0)
   const [bag,mask,vest]=['Mochila Militar','Máscara de gás','Vestimenta'].map(name=>structuredClone(catalogs[2].find(e=>e.name===name)!))
   a.records.lists[2].push(bag,mask,vest)
@@ -683,7 +684,7 @@ test('mochila, sobrecarga, perícia vinculada e efeito condicional',()=>{
   assert.equal(gearEffects(a).bonuses[9],0)
 })
 
-test('quatro ajustes simultâneos são reversíveis mesmo após salvar e equipar de novo',()=>{
+bookTest('quatro ajustes simultâneos são reversíveis mesmo após salvar e equipar de novo',()=>{
   const a=initial([1,3,2,2,1],0,0)
   a.name='Teste'
   const item={...structuredClone(catalogs[2].find(e=>e.name==='Escudo')!),fields:{
@@ -707,7 +708,7 @@ test('quatro ajustes simultâneos são reversíveis mesmo após salvar e equipar
   }
 })
 
-test('melhorias de arma usam o ataque correspondente e saem ao desequipar',()=>{
+bookTest('melhorias de arma usam o ataque correspondente e saem ao desequipar',()=>{
   const a=initial([1,3,2,2,1],0,0)
   const gun={...structuredClone(catalogs[2].find(e=>e.name==='Pistola Pesada')!),equipped:true,extras:['Certeira','Cruel'],activeEffect:false}
   a.records.lists[2].push(gun)

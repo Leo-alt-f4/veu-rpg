@@ -12,9 +12,7 @@ export function bookAccess(user:string,permissions:Record<string,boolean>){
   editable=new Set(books.filter(r=>r.owner&&(r.owner===user||permissions[r.data.book]===true)).map(r=>r.id))
 }
 const core=classes.slice()
-const initialRoles=structuredClone(roles)
 const initialPaths=paths.map(list=>list.slice(0,1))
-const initialElements={...powerElements}
 function safeCustom({kind,data:d}:BookRow){
   if(typeof d?.name!=='string'||/[<>&"]/.test(d.name)||['__proto__','constructor','prototype'].includes(d.name))return false
   if(['detail','story','element','summary','prof','power','symbol'].some(k=>d[k]!=null&&typeof d[k]!=='string'))return false
@@ -33,11 +31,10 @@ export function installBooks(rows:BookRow[]){
   const custom=rows.filter(r=>r.kind===6)
   bookNames.splice(2,Infinity,...custom.map(r=>r.data.name))
   classes.splice(0,classes.length,...core)
-  roles.splice(0,roles.length,...initialRoles)
+  roles.length=0
   roleBases.clear()
   hiddenRoles.clear()
   for(const k of Object.keys(powerElements))delete powerElements[k]
-  Object.assign(powerElements,initialElements)
   origins.length=0
   for(const list of catalogs)list.length=0
   for(const i of [0,1,2,5])paths[i]=initialPaths[i].slice()

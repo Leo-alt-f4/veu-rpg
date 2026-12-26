@@ -51,6 +51,19 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
       (selected>=0?bar(types,kind,'kind')+'<div class="row"><input type="search" placeholder="Buscar" aria-label="Buscar no livro"><button class="primary" id="newEntry">+ Adicionar '+single[kind]+'</button></div><div id="resultsBooks"></div>':'<p>Crie um livro para começar.</p>')+'<output role="alert"></output>'
     root.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((b,i)=>b.onclick=()=>{book=owner?sourcesList[i].id:i;query='';draw()})
     root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b,i)=>b.onclick=()=>{kind=i;query='';draw()})
+    if(!owner){
+      const download=document.createElement('button')
+      download.textContent='Baixar catálogo para uso local'
+      download.onclick=()=>{
+        const rows=books.filter(r=>r.owner===null&&r.kind<6).map(({kind,data})=>({kind,data}))
+        const link=document.createElement('a')
+        link.href=URL.createObjectURL(new Blob([JSON.stringify(rows)],{type:'application/json'}))
+        link.download='books.json'
+        link.click()
+        setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+      }
+      root.querySelector('p')!.append(' ',download)
+    }
     if(owner)root.querySelector<HTMLButtonElement>('#newBook')!.onclick=()=>edit(6)
     if(selected<0)return
     if(owner&&own){

@@ -5,13 +5,7 @@ import {blank,baseIndex,classes,skills,type Sheet} from './model.ts'
 
 import {origins} from '../books/origins.ts'
 export {origins}
-export const roles=[
-  ['Você mantém a linha de frente quando uma investigação se transforma em confronto.','Escolha entre Luta e Pontaria, depois entre Fortitude e Reflexos. Pode se especializar em proteger a equipe ou causar dano.','Ataque especial','Armas simples, táticas e proteções leves'],
-  ['Você resolve problemas com técnica, precisão e improviso.','A variedade de perícias permite montar um investigador, médico, infiltrador ou atirador. Decida em quais situações a equipe vai contar com você.','Eclético e Perito','Armas simples e proteções leves'],
-  ['Você estuda o Outro Lado e usa rituais para intervir no mundo real.','Ocultismo e Vontade começam treinadas. Escolha seus rituais e registre-os na ficha. Fique de olho na sanidade e nos pontos de esforço.','Escolhido pelo Outro Lado','Armas simples'],
-  ['Uma pessoa comum diante do paranormal.','','Empenho','Armas simples'],
-  ['Uma pessoa tentando sobreviver ao primeiro contato com o horror.','','Sobrevivente','Armas simples']
-]
+export const roles:string[][]=[]
 // Com nove pontos no total, os outros quatro atributos podem somar até 12.
 export const minInitial=9-4*3
 export function remaining(stats:number[]){

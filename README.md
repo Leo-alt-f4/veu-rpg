@@ -14,7 +14,7 @@
 | `shared/agents/` | Modelo, validação, criação de personagens e personalizados |
 | `shared/books/` | Catálogo, livros e origens |
 | `shared/rules/` | Progressão, combate, equipamentos e efeitos de trilha |
-| `scripts/` | Build da versão web e geração dos dados iniciais dos livros |
+| `scripts/` | Build da versão web |
 | `tests/` | Testes de regras, interface, persistência e sincronização |
 
 Mantenha as regras em `shared/` independentes do navegador e do servidor. O servidor local entrega apenas o HTML, os estilos e os módulos de `frontend/` e `shared/`. A versão web usa o Supabase diretamente.
@@ -32,6 +32,10 @@ Cada conta web usa e-mail e senha. Confirme o e-mail quando solicitado. Para mig
 As fichas e a biblioteca de cada usuário ficam juntas em uma linha protegida por RLS, limitada a 50 MB. Cada salvamento transfere o conjunto da conta. Em caso de edição simultânea, o sistema rejeita gravações desatualizadas.
 
 ## Versão local
+
+O site carrega o catálogo do Supabase após o login. O conteúdo dos livros fica fora do Git e do pacote web. Para preparar ou atualizar uma instalação offline, entre no site como administrador, abra **Administração** e clique em **Baixar catálogo para uso local**. Salve o arquivo como `data/books.json` na pasta do projeto e reinicie o servidor local. O arquivo contém apenas o catálogo oficial. As contas, fichas e bibliotecas pessoais ficam separadas.
+
+Os testes que conferem o conteúdo dos livros usam essa cópia local. Sem ela, `npm test` usa exemplos fictícios para os testes gerais e sinaliza os testes específicos como ignorados.
 
 Gerenciador local de fichas com contas individuais. Requer Node.js 24.2 ou superior. Testado com 25.9. Não precisa de npm install. O Node executa o TypeScript e remove os tipos dos módulos entregues ao navegador. Isso não faz verificação estática de tipos.
 

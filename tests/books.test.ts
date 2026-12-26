@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {rows} from '../scripts/seed-books.ts'
+import {rows,bookTest} from './fixtures.ts'
 import {installBooks} from '../shared/books/books.ts'
-import {catalogs,recordDescription,paths,matches} from '../shared/books/catalog.ts'
+import {catalogs,recordDescription,paths,matches,ritualSymbol} from '../shared/books/catalog.ts'
 import {bookNames,origins,initial} from '../shared/agents/creation.ts'
 import {valid,classes} from '../shared/agents/model.ts'
 import {entry} from '../shared/agents/records.ts'
@@ -11,7 +11,19 @@ import {syncTrail,trailsFor,abilityLabel} from '../shared/rules/trails.ts'
 import {rulesFor,autoValues,recalculate,gearEffects,combatAttacks,manual} from '../shared/rules/progression.ts'
 import {trailEffects} from '../shared/rules/trail-effects.ts'
 
-test('progressão em todas as trilhas, por nível e NEX, sem duplicar',()=>{
+test('o catálogo é carregado pelos dados recebidos e preserva descrições da ficha',()=>{
+  const spell={...entry('Ritual fictício'),description:'Base'}
+  const source={id:'teste',kind:1,owner:null,revision:1,data:{...spell,book:0,symbol:7,detail:'Efeito do catálogo'}}
+  installBooks([source])
+  assert.equal(ritualSymbol(spell.name),7)
+  assert.equal(recordDescription(spell,1),'Efeito do catálogo')
+  assert.equal(recordDescription({...spell,description:'Minha versão'},1),'Minha versão')
+  installBooks([])
+  assert.equal(ritualSymbol(spell.name),undefined)
+  assert.equal(recordDescription(spell,1),'Base')
+})
+
+bookTest('progressão em todas as trilhas, por nível e NEX, sem duplicar',()=>{
   installBooks(rows.map((r,i)=>({...r,id:String(i),owner:null,revision:1})))
   const a=blank()
   const rules=rulesFor(a)
@@ -35,7 +47,7 @@ test('progressão em todas as trilhas, por nível e NEX, sem duplicar',()=>{
   }
 })
 
-test('preserva poderes adicionados à mão ao trocar ou limpar a trilha',()=>{
+bookTest('preserva poderes adicionados à mão ao trocar ou limpar a trilha',()=>{
   const a=blank()
   a.path='Guerreiro'
   a.level=20
@@ -51,7 +63,7 @@ test('preserva poderes adicionados à mão ao trocar ou limpar a trilha',()=>{
   assert.deepEqual(a.records.lists[0],[manual])
 })
 
-test('catálogo remoto, filtros e livro privado sem duplicar ao recarregar',()=>{
+bookTest('catálogo remoto, filtros e livro privado sem duplicar ao recarregar',()=>{
   const source=rows.map((r,i)=>({...r,id:String(i),owner:null,revision:1}))
   const custom=[
     {kind:6,id:'id',data:{name:'Livro próprio'}},
@@ -74,7 +86,7 @@ test('catálogo remoto, filtros e livro privado sem duplicar ao recarregar',()=>
   assert.equal(catalogs[0].length,303)
 })
 
-test('Casca Grossa preserva ajustes e gastos ao trocar a trilha',()=>{
+bookTest('Casca Grossa preserva ajustes e gastos ao trocar a trilha',()=>{
   const a=blank()
   a.role='Combatente'
   a.level=8
@@ -100,7 +112,7 @@ test('Casca Grossa preserva ajustes e gastos ao trocar a trilha',()=>{
   assert.equal(a.block,block)
 })
 
-test('penalidades, perícias e DT dependem da progressão ativa',()=>{
+bookTest('penalidades, perícias e DT dependem da progressão ativa',()=>{
   const a=blank()
   a.role='Combatente'
   a.path='Monstruoso'
@@ -125,7 +137,7 @@ test('penalidades, perícias e DT dependem da progressão ativa',()=>{
   assert.equal(gearEffects(a).bonuses[11],0)
 })
 
-test('a margem de crítico da arma volta ao original sem alterar o ataque salvo',()=>{
+bookTest('a margem de crítico da arma volta ao original sem alterar o ataque salvo',()=>{
   const a=blank()
   a.role='Combatente'
   a.path='Guerreiro'
