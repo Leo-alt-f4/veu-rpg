@@ -3,7 +3,15 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/agentes", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/agentes", "destination": "/index.html" },
+    { "source": "/personalizados", "destination": "/index.html" },
+    { "source": "/habilidades", "destination": "/index.html" },
+    { "source": "/rituais", "destination": "/index.html" },
+    { "source": "/itens", "destination": "/index.html" },
+    { "source": "/livros", "destination": "/index.html" },
+    { "source": "/administracao", "destination": "/index.html" }
+  ],
   "headers": [{
     "source": "/(.*)",
     "headers": [

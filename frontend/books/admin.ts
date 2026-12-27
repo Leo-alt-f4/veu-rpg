@@ -12,6 +12,41 @@ import {bookNames} from '../../shared/agents/creation.ts'
 
 const types=['Habilidades','Rituais','Itens','Origens','Classes','Trilhas']
 const single=['habilidade','ritual','item','origem','classe','trilha','livro']
+function additionalFields(form:HTMLFormElement,fields:Record<string,string>={},ritual=false){
+  const host=document.createElement('div')
+  host.className='bookFields'
+  host.innerHTML='<b>Atributos adicionais</b><div></div><button type="button">+ Adicionar atributo</button>'
+  form.append(host)
+  const list=host.querySelector('div')!,add=host.querySelector('button')!
+  function append(key='',value=''){
+    const line=document.createElement('div')
+    line.innerHTML='<label>Campo<input maxlength="150" required></label><label>Valor<input maxlength="150"></label><button type="button" aria-label="Remover atributo">×</button>'
+    const [k,v]=line.querySelectorAll('input')
+    k.placeholder=ritual?'Ex. Execução':'Ex. Alcance'
+    v.placeholder=ritual?'Ex. Padrão':'Ex. Curto'
+    k.value=key
+    v.value=value
+    line.querySelector('button')!.onclick=()=>{
+      line.remove()
+      add.disabled=false
+      host.dispatchEvent(new Event('input',{bubbles:true}))
+    }
+    list.append(line)
+    add.disabled=list.children.length>=25
+    return k
+  }
+  for(const [key,value] of Object.entries(fields))append(key,value)
+  add.onclick=()=>append().focus()
+  return ()=>{
+    const values=new Map<string,string>()
+    for(const line of list.children){
+      const [key,value]=line.querySelectorAll('input'),name=key.value.trim()
+      if(!name||values.has(name))throw Error('Dê um nome diferente a cada atributo adicional.')
+      values.set(name,value.value.trim())
+    }
+    return Object.fromEntries(values)
+  }
+}
 const options=(list:string[],value:any)=>list.map((s,i)=>'<option value="'+i+'" '+(i===value?'selected':'')+'>'+clean(s)+'</option>').join('')
 export async function editSource(id:string){
   const user=await (await import('../services/web.ts')).currentOwner()
@@ -19,10 +54,11 @@ export async function editSource(id:string){
   if(!row||!canEditBook(id))throw Error('Sem acesso de edição.')
   adminPanel(user,row)
 }
-export function adminPanel(owner:string|null=null,source?:BookRow){
-  const modal=popup(owner?'Meus livros':'Administração','<div class="editorBooks"></div>')
-  modal.addEventListener('close',()=>window.dispatchEvent(new Event('books-refresh')),{once:true})
-  const root=modal.querySelector<HTMLElement>('.editorBooks')!
+export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTMLElement){
+  const modal=pageRoot?null:popup(owner?'Meus livros':'Administração','<div class="editorBooks"></div>')
+  modal?.addEventListener('close',()=>window.dispatchEvent(new Event('books-refresh')),{once:true})
+  const root=pageRoot??modal!.querySelector<HTMLElement>('.editorBooks')!
+  root.classList.add('editorBooks')
   let book:number|string=owner?'':0,kind=0,query=''
   const sources=()=>books.filter(r=>r.kind===6&&!!r.owner)
   const author=()=>sources().find(s=>s.id===book)?.owner??owner
@@ -36,10 +72,11 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
     if(result.error)throw Error('Não foi possível salvar. Confira sua permissão e recarregue o catálogo.')
     if(data&&data.book==null)book=result.data.id
     await loadBooks()
-    if(source){modal.close();return}
+    if(source){modal?.close();return}
     draw()
   }
   function draw(){
+    if(pageRoot)window.scrollTo(0,0)
     const sourcesList=sources()
     if(owner&&!sourcesList.some(s=>s.id===book))book=sourcesList[0]?.id??''
     const tabs=owner?sourcesList.map(s=>s.data.name):bookNames.slice(0,2)
@@ -82,7 +119,8 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
     function list(){
       const rows=inScope().filter(r=>r.kind===kind&&r.data.name.toLowerCase().includes(query.toLowerCase())).sort((a,b)=>a.data.name.localeCompare(b.data.name,'pt-BR'))
       const target=root.querySelector('#resultsBooks')!
-      target.innerHTML='<p>'+rows.length+' registros</p>'+rows.map(r=>'<button><b>'+clean(r.data.name)+'</b><small>'+clean(r.data.archived?'Arquivada':kind===2?kinds[r.data.kind]:kind<2?r.data.description.slice(0,65):write?'Editar':'Consultar')+' ›</small></button>').join('')
+      const count=rows.length===1?'1 registro':rows.length+' registros'
+      target.innerHTML='<p>'+(rows.length?count:query?'Nenhum resultado para esta busca.':'Ainda não há registros nesta categoria.')+'</p>'+rows.map(r=>'<button><b>'+clean(r.data.name)+'</b><small>'+clean(r.data.archived?'Arquivada':kind===2?kinds[r.data.kind]:kind<2?r.data.description.slice(0,65):write?'Editar':'Consultar')+' ›</small></button>').join('')
       target.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>edit(kind,rows[i]))
     }
     input.oninput=()=>{query=input.value;list()}
@@ -92,6 +130,7 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
     const d=structuredClone(row?.data??(page<3?entry('',0):{}))
     const form=document.createElement('form')
     root.replaceChildren(form)
+    if(pageRoot)window.scrollTo(0,0)
     form.innerHTML='<h3>'+(row?'Editar ':'Adicionar ')+single[page]+'</h3>'
     const label=(s:string)=>{const l=document.createElement('label');l.textContent=s;form.append(l);return l}
     function field(title:string,value='',long=false){
@@ -162,22 +201,31 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
       const circle=select('Círculo',['1º','2º','3º','4º'],Number(d.description.match(/(\d)º/)?.[1]??1)-1)
       read.push(()=>{if(!row||!d.description.includes(els[el.selectedIndex])||!d.description.includes((circle.selectedIndex+1)+'º'))d.description=els[el.selectedIndex]+' · '+(circle.selectedIndex+1)+'º Círculo'})
     }
+    let weaponFields:((rolls:(HTMLInputElement|HTMLTextAreaElement)[])=>void)|undefined
     if(page===2){
-      const type=select('Tipo',kinds,d.kind),cat=select('Categoria',['0','I','II','III','IV'],d.category)
+      const type=select('Tipo',['Arma','Munição','Proteção','Item geral','Item amaldiçoado'],d.kind),cat=select('Categoria',['0','I','II','III','IV'],d.category)
       const spaces=field('Espaços',String(d.spaces)),crit=field('Crítico',d.critical)
+      Object.assign(spaces,{type:'number',min:0,max:999,step:0.1,required:true})
+      crit.placeholder='Ex. 19/x3'
+      weaponFields=rolls=>{
+        const controls=[crit,...rolls]
+        const update=()=>{
+          for(const control of controls)control.parentElement!.hidden=type.selectedIndex!==0&&!control.value
+        }
+        type.onchange=update
+        update()
+      }
       const specs=field('Características do item',d.description,true)
       read.push(()=>Object.assign(d,{kind:type.selectedIndex,category:cat.selectedIndex,spaces:Number(spaces.value),critical:crit.value,description:specs.value}))
     }
     if(page===1||page===2){
       const rolls=(page===1?['Dados','Discente','Verdadeiro']:['Dano','Dano alternativo','Dano extra']).map((t,i)=>field(t,d.rolls[i]))
-      const fields=field('Atributos adicionais, um por linha (campo = valor)',Object.entries(d.fields??{}).map(([k,v])=>k+' = '+v).join('\n'),true)
+      weaponFields?.(rolls)
+      const fields=additionalFields(form,d.fields,page===1)
       read.push(()=>{
         d.rolls=rolls.map(x=>x.value.trim())
-        if(fields.value.trim())d.fields=Object.fromEntries(fields.value.split('\n').filter(Boolean).map(line=>{
-          const n=line.indexOf('=')
-          if(n<1)throw Error('Use campo = valor em cada linha.')
-          return [line.slice(0,n).trim(),line.slice(n+1).trim()]
-        }))
+        const values=fields()
+        if(Object.keys(values).length)d.fields=values
         else delete d.fields
       })
     }
@@ -214,15 +262,15 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
         if(d.detail.length>20000)throw Error('A descrição deve ter até 20.000 caracteres.')})
     }
     form.insertAdjacentHTML('beforeend','<output role="alert"></output><div class="row"><button type="button">Voltar</button>'+(row?'<button type="button" id="remove">'+(page===4?d.archived?'Restaurar':'Arquivar':'Excluir')+'</button>':'')+'<button class="primary">Salvar</button></div>')
-    form.querySelector<HTMLButtonElement>('.row button')!.onclick=source?()=>modal.close():draw
+    form.querySelector<HTMLButtonElement>('.row button')!.onclick=source?()=>modal?.close():draw
     if(source){
       form.querySelector('#remove')?.remove()
       form.querySelector('h3')!.textContent='Editar no livro · Atualiza todas as fichas vinculadas'
     }
-    if(owner&&author()!==owner&&!permissions[book]){
+    if(page!==6&&owner&&author()!==owner&&!permissions[book]){
       form.querySelectorAll('input,select,textarea').forEach(el=>el.setAttribute('disabled',''))
       form.querySelectorAll<HTMLElement>('.richArea').forEach(el=>el.contentEditable='false')
-      form.querySelectorAll('.richTools').forEach(el=>el.remove())
+      form.querySelectorAll('.richTools,.bookFields button').forEach(el=>el.remove())
       form.querySelector('h3')!.textContent=d.name+' · Somente leitura'
       form.querySelectorAll('#remove,.primary').forEach(el=>el.remove())
       form.onsubmit=e=>e.preventDefault()

@@ -91,5 +91,66 @@ header nav:has([data-action=books]) button{font-size:clamp(14px,1.5vw,20px);max-
 .editorBooks #resultsBooks button:hover{background:#343438}
 .editorBooks small{max-width:50%;color:#bbb;text-align:right}
 .editorBooks output,.editorBooks #remove{color:#ffa7a7}
+
+/* Biblioteca e livros ficam no fluxo normal da página. */
+#workspace{width:min(1060px,92%);margin:0 auto;padding:32px 0 70px}
+#workspace h1{font-size:clamp(28px,4vw,38px);margin:16px 0 24px;letter-spacing:-.025em}
+#workspace a{color:inherit;text-decoration:none}
+#workspace .crumbs,#workspace p,.collectionPage output{color:#bcbcc4;line-height:1.5}
+#workspace .crumbs{font-size:14px;word-spacing:4px}
+#workspace .crumbs a:hover{text-decoration:underline;color:white}
+.collections{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr));gap:18px;margin-top:26px}
+.collections a{display:flex;flex-direction:column;align-items:start;padding:24px;background:#1e1e20;border:1px solid #363638;border-radius:10px}
+.collections a:hover,.collections a:focus-visible{background:#262628;border-color:var(--violet)}
+.collections span{font-size:13px;color:#c1c1c7}
+.collections h2{margin:24px 0 0;font-size:24px}
+.collections p{margin:8px 0 24px}
+.collections b{margin-top:auto;color:var(--accent-text)}
+.collectionLinks,.itemChoices:not([hidden]){display:flex;gap:8px;flex-wrap:wrap}
+.collectionLinks{border-bottom:1px solid #363638;margin-bottom:22px}
+.collectionLinks a{padding:10px 12px;color:#bbb;font-weight:600}
+.collectionLinks a[aria-current],.collectionLinks a:hover{border-bottom:2px solid var(--violet);color:white}
+.collectionPage .libraryTools select,.collectionPage .libraryTools .lookup{background:#202022;height:42px;border:1px solid #414144;border-radius:6px}
+.collectionPage .libraryTools .lookup input{background:none;min-width:0}
+.collectionPage .itemChoices{margin:12px 0;justify-content:end}
+.collectionPage .itemChoices button,.collectionPage .libraryOps button{background:#29292d;border-radius:5px;padding:6px 10px;height:auto}
+.collectionPage .itemChoices button{color:white;min-height:38px}
+.collectionPage .results{padding:0;grid-template-columns:minmax(0,1fr)}
+.collectionPage .catalogItem summary{min-height:62px;padding-right:142px}
+.collectionPage .catalogItem .libraryOps{top:14px}
+.collectionPage .specs{display:flex;gap:4px 12px;flex-wrap:wrap}
+.collectionPage .specs span{line-height:1.5;font-size:13px}
+.collectionPage .specName{color:#bbbbc3;margin-right:4px}
+#workspace .inlineEditor,#workspace .editorBooks form{background:#1c1c1e;border-radius:10px;padding:clamp(14px,3vw,30px);margin:0 auto}
+#workspace .inlineEditor h2,#workspace .editorBooks h3{font-size:24px;margin:0 0 22px}
+#workspace .inlineEditor .modalBody{overflow:visible;padding:0;scrollbar-gutter:auto}
+#workspace .editLine{gap:14px;margin-bottom:16px}
+#workspace .editLine label{flex:1 1 125px}
+#workspace .entryForm .editLine :is(select,input){height:40px;border-color:#444}
+#workspace .editFoot,#workspace .editorBooks form>.row:last-child{position:sticky;bottom:0;background:#1c1c1e;border-top:1px solid #404044;margin:20px 0 0;padding:14px 0;z-index:2;display:flex;justify-content:end;flex-wrap:wrap}
+#workspace .editorBooks form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 20px}
+#workspace .editorBooks form>*,#workspace .editorBooks form>label:has(textarea){grid-column:1/-1;min-width:0}
+#workspace .editorBooks form>label:not(:has(textarea)){grid-column:auto;margin:0}
+#workspace .editorBooks .bookTabs button,#workspace .editorBooks #resultsBooks button{height:auto;min-height:42px;white-space:normal}
+#workspace .editorBooks #resultsBooks button{padding:16px;background:#202022;border:1px solid #303033}
+#workspace .editorBooks #resultsBooks button:hover{border-color:var(--violet)}
+#workspace .editorBooks #resultsBooks small{font-size:13px}
+#workspace .editorBooks .bookTabs:first-of-type{padding-bottom:18px;border-bottom:1px solid #363638}
+.bookFields{border-block:1px solid #39393c;padding:16px 0;margin:12px 0}
+.bookFields>div>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end}
+.bookFields>div>div button{margin-bottom:12px;color:#ffaaaa}
+.bookFields>button{margin-top:10px}
+.entryForm .improvements{display:block}
+@media(max-width:640px){
+  #workspace{padding-top:18px}
+  .collectionLinks{gap:0;justify-content:space-between}
+  .collectionLinks a{padding:10px 4px;font-size:14px}
+  .collectionPage .libraryTools .lookup{flex-basis:100%}
+  .collectionPage .libraryTools select{flex:1 1 130px}
+  .collectionPage .catalogItem:has(.libraryOps) summary{padding-right:12px;gap:12px}
+  .collectionPage .catalogItem .libraryOps{position:static;justify-content:end;padding:0 10px 10px}
+  #workspace .editorBooks form{grid-template-columns:minmax(0,1fr)}
+  #workspace .editorBooks .row input{flex-basis:100%}
+}
 @media(max-width:840px){main section{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:570px){main section{grid-template-columns:1fr;gap:18px}.agentActions{margin-bottom:20px}#filters{gap:5px}}

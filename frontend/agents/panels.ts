@@ -120,7 +120,23 @@ export function attackInfo(t:Attack){
   return '<div class="recordDetails">'+facts(t,true)+'<p>'+rich(t.description??'')+'</p></div>'
 }
 
-export function editRecord(page:number,kind:number,original:Entry|undefined,commit:(e:Entry)=>string|Promise<string>,data?:Records){
+function inlineEditor(list:HTMLElement,title:string,content:string){
+  const focus=document.activeElement,scroll=window.scrollY
+  const editor=document.createElement('div')
+  editor.className='catalogModal inlineEditor'
+  editor.innerHTML='<h2>'+clean(title)+'</h2><div class="modalBody">'+content+'</div>'
+  list.hidden=true
+  list.after(editor)
+  window.scrollTo(0,0)
+  return Object.assign(editor,{close(){
+    editor.remove()
+    list.hidden=false
+    if(focus instanceof HTMLElement&&focus.isConnected)focus.focus({preventScroll:true})
+    else list.querySelector('input')?.focus({preventScroll:true})
+    window.scrollTo(0,scroll)
+  }})
+}
+export function editRecord(page:number,kind:number,original:Entry|undefined,commit:(e:Entry)=>string|Promise<string>,data?:Records,list?:HTMLElement){
   const elements=availableElements(data)
   const attack=page===-1,ritual=page===1,gear=page===2,weapon=gear&&kind===0
   const title=attack?'Novo Ataque':ritual?'Novo Ritual':gear?['Nova Arma','Nova Munição','Nova Proteção','Novo Item','Novo Item Amaldiçoado'][kind]:'Nova Habilidade'
@@ -199,9 +215,11 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
     '<small>Use valores positivos para bônus e negativos para penalidades. Ataque e dano afetam '+(weapon?'apenas esta arma':'todos os ataques')+'.</small>'+
     adjustmentSuffixes.map(s=>line(select('Ajuste'+s,['Nenhum','Defesa','Bloqueio','Esquiva','PV','Sanidade','PE','Deslocamento','PE por turno','Ataque','Dano',...skills],200),field('Valor'+s,'0',95,'number'))).join('')+'</details>'
   if(extra)html+='<div class="extraHead">'+extra+'<button type="button" class="primary" aria-label="Adicionar '+extra.toLowerCase()+'">Adicionar</button></div><div class="extraList"></div>'
-  const modal=popup(original?'Editar '+title.split(' ').slice(1).join(' '):title,'<form class="entryForm">'+html+
+  const heading=original?'Editar '+title.split(' ').slice(1).join(' '):title
+  const content='<form class="entryForm">'+html+
     '<div>Imagem</div><input hidden type="file" accept="image/png,image/jpeg,image/webp"><button type="button" class="pick" aria-label="Escolher imagem"></button><button type="button" class="clearPic">Remover imagem</button>'+
-    '<div class="descriptionHost">Descrição</div></form>')
+    '<div class="descriptionHost">Descrição</div></form>'
+  const modal=list?inlineEditor(list,heading,content):popup(heading,content)
   modal.classList.add('entryEditor')
   modal.insertAdjacentHTML('beforeend','<div class="editFoot"><span role="alert"></span><button>Cancelar</button><button class="primary">'+(original?'Salvar':'Adicionar')+'</button></div>')
   const form=modal.querySelector('form')!,error=modal.querySelector('span[role=alert]')!
@@ -565,29 +583,33 @@ export async function saveLibrary(lists:Entry[][]){
   await persist(lists)
   accountLibrary=structuredClone(lists)
 }
-export function customLibrary(){
-  const modal=popup('Personalizados',`<div class="libraryTabs segments">${['Habilidades','Rituais','Itens'].map(v=>'<button>'+v+'</button>').join('')}</div>
+export function customLibrary(modal:HTMLElement,page:number){
+  const itemTypes=['Arma','Munição','Proteção','Item geral','Item amaldiçoado']
+  modal.classList.add('catalogModal','collectionPage')
+  modal.innerHTML=`
     <div class="libraryTools"><label class="lookup">${icon('search')}<input type="search" placeholder="Buscar" aria-label="Buscar personalizados"></label>
-    <select aria-label="Tipo de item">${opts(kinds,0)}</select><button class="primary"></button></div>
+    <select aria-label="Filtrar por tipo de item"><option value="-1">Todos os tipos</option>${opts(itemTypes,-1)}</select><button class="primary"></button></div>
+    <div class="itemChoices" hidden>${itemTypes.map((v,i)=>'<button data-create="'+i+'">+ '+v+'</button>').join('')}</div>
     <p>Edições atualizam todas as fichas vinculadas à sua conta. Cada ficha mantém a quantidade e o estado de uso.</p>
-    <div class="results"></div>`)
-  let page=0,lists=readLibrary()
-  const tabs=modal.querySelectorAll<HTMLButtonElement>('.libraryTabs button')
+    <output aria-live="polite"></output><div class="results"></div>`
+  let lists=readLibrary()
+  const choices=modal.querySelector<HTMLElement>('.itemChoices')!
   const input=modal.querySelector('input')!,kind=modal.querySelector('select')!
   const create=modal.querySelector<HTMLButtonElement>('.libraryTools button')!
   const results=modal.querySelector<HTMLElement>('.results')!
   function render(){
-    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)))
     kind.hidden=page!==2
     create.textContent=['Nova habilidade','Novo ritual','Novo item'][page]
     const query=fold(input.value.trim())
     const visible=lists[page].map((e,i)=>({e,i}))
+      .filter(({e})=>page!==2||kind.value==='-1'||e.kind===Number(kind.value))
       .filter(({e})=>fold(e.name+' '+e.description+' '+Object.values(e.fields??{}).join(' ')).includes(query))
       .sort((a,b)=>byName(a.e,b.e))
+    modal.querySelector('output')!.textContent=visible.length+' de '+lists[page].length+' '+labels[page]
     results.innerHTML=visible.map(({e,i})=>
       `<div class="catalogItem"><details><summary><div>${preview(e,page)}</div></summary>${detailView(e,page,records())}</details>
       <div class="libraryOps"><button data-edit="${i}">Editar</button><button data-remove="${i}">Excluir</button></div></div>`).join('')||
-      '<p>'+(input.value?'Nenhum resultado.':'Você ainda não criou '+labels[page]+'.')+'</p>'
+      '<p>'+(input.value||lists[page].length?'Nenhum resultado para estes filtros.':'Você ainda não criou '+labels[page]+'.')+'</p>'
   }
   async function change(index:number,item?:Entry){
     try{
@@ -600,18 +622,29 @@ export function customLibrary(){
       await saveLibrary(next)
       lists=next
       input.value=''
+      if(item)kind.value='-1'
+      choices.hidden=true
+      create.setAttribute('aria-expanded','false')
       render()
       return ''
     }catch(err){return 'Não foi possível salvar. '+String(err)}
   }
-  tabs.forEach((b,i)=>b.onclick=()=>{page=i;input.value='';render()})
+  kind.onchange=render
   input.oninput=render
-  create.onclick=()=>editRecord(page,page===2?Number(kind.value):3,undefined,e=>change(-1,e))
+  const open=(type:number,index=-1)=>editRecord(page,type,lists[page][index],e=>change(index,e),undefined,modal)
+  if(page===2){
+    create.setAttribute('aria-expanded','false')
+    choices.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>open(i))
+    create.onclick=()=>{
+      choices.hidden=!choices.hidden
+      create.setAttribute('aria-expanded',String(!choices.hidden))
+    }
+  }else create.onclick=()=>open(3)
   results.onclick=async ev=>{
     const b=(ev.target as Element).closest('button')
     if(!b)return
     const i=Number(b.dataset.edit??b.dataset.remove),item=lists[page][i]
-    if(b.dataset.edit!==undefined)editRecord(page,item.kind,item,e=>change(i,e))
+    if(b.dataset.edit!==undefined)open(item.kind,i)
     else if(confirm('Excluir '+item.name+' da biblioteca? As cópias nas fichas serão mantidas.')){
       const error=await change(i)
       if(error)alert(error)

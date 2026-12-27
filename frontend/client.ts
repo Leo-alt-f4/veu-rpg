@@ -6,7 +6,8 @@ import {hasMod} from '../shared/rules/modifications.ts'
 import {attackExtras,rollSum,testRoll,criticalRange,damageRoll} from '../shared/rules/progression.ts'
 import {dicePanel,roll,expression,report} from './agents/dice.ts'
 import {toast,esc} from './ui/feedback.ts'
-import {customLibrary,readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './agents/panels.ts'
+import {readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './agents/panels.ts'
+import {showPage} from './ui/pages.ts'
 import {addTemplate,collectTemplates} from '../shared/agents/templates.ts'
 import {offsets,combatAttacks,type CombatAttack,gearEffects,powerSkillBonus,determination,rulesFor,syncLevel,base,defense,manual,prepare,recalculate} from '../shared/rules/progression.ts'
 import {wizard,wheel} from './agents/wizard.ts'
@@ -52,7 +53,13 @@ document.addEventListener('visibilitychange',()=>{
   if(document.hidden&&dirty)void saver?.flush()
 })
 dialog.oncancel=e=>{e.preventDefault();void closeModal()}
-window.onbeforeunload=e=>{if(dirty||photoPending){void saver?.flush();e.preventDefault();e.returnValue=true}}
+const editingPage=()=>document.querySelector('#workspace form[data-edited]')
+document.addEventListener('input',ev=>{
+  const form=(ev.target as Element).closest('#workspace form')
+  if(form)form.setAttribute('data-edited','')
+})
+window.onbeforeunload=e=>{if(dirty||photoPending||editingPage()){void saver?.flush();e.preventDefault();e.returnValue=true}}
+window.addEventListener('pageshow',e=>{if(e.persisted&&!editingPage()&&!dirty)location.reload()})
 const online=document.documentElement.hasAttribute('data-cloud')
 let accountId:number|string=0,libraryRevision=0
 let openAgent:number|undefined
@@ -502,9 +509,11 @@ document.onclick=async e=>{
   if(card)selected=agents.find(a=>a.id===Number(card.dataset.id))!
   try{
     switch(id.replace(/\d+$/,'')){
-      case 'home':reset();break
+      case 'home':if(document.getElementById('workspace'))location.assign('./agentes');else reset();break
       case 'logout':
+        if(editingPage()&&!confirm('Descartar as alterações e sair?'))return
         await request('logout','POST',{})
+        editingPage()?.removeAttribute('data-edited')
         localStorage.setItem('veu-account-change',String(Date.now()))
         location.reload()
         break
@@ -550,14 +559,9 @@ document.onclick=async e=>{
       case 'import':importer();break
       case 'parse':editor(readCris($('#html').value),undefined,true);break
       case 'dice':dicePanel();break
-      case 'customLibrary':customLibrary();break
-      case 'books':
-      case 'adminBooks':{
-        const admin=await (await import('./services/web.ts')).loadBooks()
-        if(id==='adminBooks'&&!admin)throw Error('Acesso restrito.')
-        ;(await import('./books/admin.ts')).adminPanel(id==='books'?String(accountId):null)
-        break
-      }
+      case 'customLibrary':location.assign('./personalizados');break
+      case 'books':location.assign('./livros');break
+      case 'adminBooks':location.assign('./administracao');break
       case 'stat':{
         const g=gearEffects(draft)
         roll(attributes[i],g.trail.stats[i]+g.dice(i),g.attribute(i));break
@@ -633,9 +637,10 @@ document.onkeydown=e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement&
 
 type Account={id:number|string,name:string,revision:number,library:ReturnType<typeof readLibrary>}
 async function enter(user:Account){
+  let admin=false
   if(online)await (await import('./books/sharing.ts')).acceptBook(user.name)
   if(online){
-    const admin=await (await import('./services/web.ts')).loadBooks()
+    admin=await (await import('./services/web.ts')).loadBooks()
     const personal=document.createElement('button')
     personal.textContent='Meus livros'
     personal.dataset.action='books'
@@ -668,10 +673,12 @@ async function enter(user:Account){
     agents=result.agents.map((a:Agent)=>Object.assign(existing.get(a.id)??{},a))
     render()
   })
-  await refresh()
+  const separatePage=await showPage(online?String(user.id):null,admin)
+  if(!separatePage)await refresh()
   $('#access').remove()
   $('[data-action=logout]').textContent='Sair · '+user.name
-  $('header').hidden=$('main').hidden=false
+  $('header').hidden=false
+  $('main').hidden=separatePage
 }
 async function start(){
   const session=await request('session')
@@ -724,7 +731,7 @@ async function start(){
 }
 window.addEventListener('storage',event=>{
   if(event.key==='veu-library-'+accountId&&Number(event.newValue)>libraryRevision){
-    if(dirty||document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent){
+    if(document.getElementById('workspace')||dirty||document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent){
       toast('Personalizados mudou em outra aba. Confira as alterações pendentes antes de recarregar.')
     }else void reloadLinked().catch(err=>toast(String(err)))
   }
@@ -736,7 +743,7 @@ window.addEventListener('storage',event=>{
 })
 let checkingBooks=false
 function busySheet(){
-  return dirty||photoPending||!!document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent
+  return !!document.getElementById('workspace')||dirty||photoPending||!!document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent
 }
 async function refreshBooks(){
   if(!online||!accountId||checkingBooks||document.hidden||busySheet())return

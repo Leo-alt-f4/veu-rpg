@@ -1,9 +1,11 @@
 import type {ServerResponse} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
+import {pages} from '../../shared/pages.ts'
 
 function assetPath(url:string){
-  if(['/', '/agentes', '/index.html'].includes(url))return 'frontend/index.html'
+  const path=url.split('?')[0]
+  if(path==='/'||path==='/index.html'||pages.some(page=>path==='/'+page))return 'frontend/index.html'
   if(/^\/styles\/[\w-]+\.css$/.test(url))return 'frontend'+url
   if(/^\/(frontend|shared)\/(?:[\w-]+\/)*[\w-]+\.ts$/.test(url))return url.slice(1)
 }

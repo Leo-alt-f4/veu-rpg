@@ -4,6 +4,8 @@ import {once} from 'node:events'
 import {relative,sep} from 'node:path'
 import {app} from '../backend/server.ts'
 import {buildWeb} from '../scripts/build.mjs'
+import {readFileSync} from 'node:fs'
+import {pages} from '../shared/pages.ts'
 
 test('a versão local entrega a árvore de módulos da ficha e mantém o servidor privado',async t=>{
   const server=app(':memory:')
@@ -26,6 +28,15 @@ test('a versão local entrega a árvore de módulos da ficha e mantém o servido
     }
   }
   await visit('/agentes')
+  const config=JSON.parse(readFileSync('vercel.json','utf8'))
+  for(const name of pages){
+    const path='/'+name
+    assert.equal(config.rewrites.find(r=>r.source===path)?.destination,'/index.html',path)
+    const response=await fetch(origin+path)
+    assert.equal(response.status,200,path)
+    assert.match(await response.text(),/id="access"/,path)
+  }
+  assert.equal((await fetch(origin+'/livros/privado')).status,404)
   for(const path of ['/frontend/client.ts','/frontend/agents/dice.ts','/shared/rules/trails.ts','/styles/ficha.css'])assert.ok(seen.has(path),path)
   for(const path of ['/backend/server.ts','/supabase/schema.sql','/tests/app.test.ts','/package.json']){
     assert.equal((await fetch(origin+path)).status,404)
