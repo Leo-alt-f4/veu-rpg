@@ -252,6 +252,82 @@ main .roster article:hover{border-color:var(--tone)}
   .roster.list .agentStats{padding:8px!important}
   .roster.list .agentStats b{font-size:14px;display:inline;margin-left:5px}
 }
+
+/* Ficha aberta. A afinidade acompanha o agente, inclusive durante a edição. */
+:root[data-affinity] dialog.wide:has(.sheet){
+  --ink:color-mix(in srgb,var(--accent) 8%,#0d101a);
+  --surface:color-mix(in srgb,var(--accent) 8%,#181b26);
+  --edge:color-mix(in srgb,var(--violet) 23%,#252836);
+  --wash:color-mix(in srgb,var(--accent) 21%,#191c29);
+  background:radial-gradient(ellipse at 18% 0,var(--wash),transparent 44rem),var(--ink)
+}
+.wide:has(.sheet) header{background:var(--ink);border-bottom:1px solid var(--edge)}
+.wide:has(.sheet) nav .active{color:var(--accent-text);border-color:var(--violet)}
+.wide:has(.sheet)>form{width:min(96%,1480px);margin:20px auto}
+.wide .sheet{width:100%;gap:14px;align-items:start}
+.wide .identity,.wide .sheet>div,.wide .trailOptions:not([hidden]){
+  background:var(--surface);border:1px solid var(--edge);border-radius:15px;
+  box-shadow:0 8px 25px #0002;padding:clamp(10px,1.1vw,18px);min-width:0
+}
+.wide .identity{background:linear-gradient(110deg,var(--wash),var(--surface) 72%);border-left:4px solid var(--accent);margin-bottom:16px;gap:16px}
+.wide .identity .avatar{background:var(--ink);border:2px solid var(--violet);color:var(--accent-text);border-radius:50%;overflow:hidden;width:70px;height:70px}
+.wide .info{flex:1;min-width:0;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px}
+.wide .info label{display:grid;gap:2px;min-width:0;color:var(--accent-text);letter-spacing:.07em}
+.wide .info label:first-child{grid-column:span 2}
+.wide .info label>*{max-width:100%;width:100%;min-width:0;border-color:var(--edge);padding:0;height:27px;font-size:14px}
+.wide .info input[name=name]{font-size:20px;font-weight:650}
+.wide .actions{flex-wrap:wrap;justify-content:end;max-width:220px;gap:8px}
+.wide .actions #saveState{flex-basis:100%;text-align:right}
+.wide .actions button,.wide .sheet button:not(.skill button){border-radius:8px}
+.wide .actions button,.wide .panel [data-action=add],.wide .panel .createRecord{background:var(--wash);border:1px solid var(--edge);color:var(--accent-text)}
+.wide .sheet .wheel{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--accent) 25%,transparent))}
+.wide .sheet .orb strong,.wide .sheet .orb input{color:var(--accent-text)}
+.wide .ruleOptions :is(label,.edition){border-radius:9px;border-color:var(--edge);background:var(--ink)}
+.wide .ruleOptions label{color:var(--accent-text);background:var(--wash);border:1px solid var(--violet)}
+.wide .metrics{gap:5px}
+.wide .metrics label> :is(select,input,div){border:1px solid var(--edge);border-radius:7px;background:var(--ink)}
+.wide .sheet :is(.metrics,.defense,.lines label,.points){color:#c3c7d6}
+.wide .points{text-align:left;font-size:11px;letter-spacing:.08em}
+.wide .points .resource{border-radius:9px;overflow:hidden;border:1px solid #ffffff21;background-color:var(--ink);box-shadow:inset 0 -5px 12px #0002}
+.wide .resource.m1{--fill:#8a2be2}
+.wide .resource button{min-width:22px;padding:0}
+.wide .defense{padding-top:14px;border-top:1px solid var(--edge)}
+.wide .sheet :is(.lines,.defense,.skill) input,.wide .skill select:last-child{border-color:var(--edge)}
+.wide .middle h3{text-align:left;letter-spacing:.06em;color:var(--accent-text);padding:5px 0 12px;border-bottom:1px solid var(--edge)}
+.wide .middle>.skill{color:#c2c5d5;margin:10px 0}
+.wide .scroll .skill{height:31px;border-radius:5px}
+.wide .scroll .skill:nth-child(odd){background:#ffffff04}
+.wide .scroll .skill:hover,.wide .scroll .skill:focus-within{background:var(--wash)}
+.wide .skill button svg{color:var(--accent-text)}
+.wide .skill button{gap:4px}
+.wide .sheet .tabs{background:var(--ink);padding:5px;gap:3px;border-radius:10px;flex-wrap:wrap}
+.wide .sheet .tabs button{flex:auto;justify-content:center;color:#c3c7d6;text-transform:none;font-size:13px;min-height:32px;padding:4px 6px;border:1px solid transparent}
+.wide .sheet .tabs button.active{color:var(--on-accent,white);background:var(--accent);border-color:var(--violet);font-weight:650;transition:none}
+.wide .panel input[type=search],.wide .panel #expr{background:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:0 10px;height:38px;min-width:0}
+.wide .panel :is(.record,.attack){background:var(--ink);border-radius:10px;border:1px solid var(--edge);margin:9px 0}
+.wide .panel :is(.record,.attack):hover,.wide .panel :is(.record,.attack):has(details[open]){border-color:var(--violet)}
+.wide .panel .record:has(.equipped:checked){background:var(--wash)}
+.wide .panel .richArea{background:var(--ink)}
+.wide:has(.sheet) footer{background:none;border-color:var(--edge)}
+.wide:has(.sheet) :focus-visible{outline:2px solid var(--violet);outline-offset:1px}
+@media(min-width:900px) and (max-width:1140px){
+  .wide .sheet{grid-template-columns:30% 30% minmax(0,1fr);gap:9px}
+  .wide .sheet>div{padding:8px}
+  .wide .skill button{font-size:11px;gap:2px}
+  .wide .sheet .tabs button{font-size:12px}
+}
+@media(max-width:899px){
+  .wide .identity{flex-wrap:wrap;gap:10px}
+  .wide .identity .actions{max-width:none;width:100%;justify-content:start}
+  .wide .actions #saveState{flex:1;margin-left:auto}
+  .wide .right{grid-column:1/-1}
+}
+@media(max-width:600px){
+  .wide .info{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .wide .identity .avatar{width:48px;height:48px;align-self:start}
+  .wide .info input[name=name]{font-size:17px}
+  .wide .sheet>div{padding:10px}
+}
 @media(max-width:710px){
   main .roster{grid-template-columns:1fr}
   #filters .search{flex-basis:100%}
