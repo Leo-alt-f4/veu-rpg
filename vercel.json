@@ -1,4 +1,5 @@
 {
+  "git": {"deploymentEnabled":{"develop":false}},
   "framework": null,
   "installCommand": "npm ci",
   "buildCommand": "npm run build",

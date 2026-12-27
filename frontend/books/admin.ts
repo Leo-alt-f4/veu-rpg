@@ -2,7 +2,7 @@ import {books,canEditBook,type BookRow} from '../../shared/books/books.ts'
 import {descriptionEditor} from '../ui/rich-editor.ts'
 import {requirement} from '../../shared/rules/trails.ts'
 import {sharing} from './sharing.ts'
-import {bookTable,loadBooks,permissions,shareBook} from '../services/web.ts'
+import {writeBook,loadBooks,permissions,shareBook} from '../services/web.ts'
 import {clean} from '../agents/wizard.ts'
 import {popup} from '../agents/panels.ts'
 import {groups,paths} from '../../shared/books/catalog.ts'
@@ -67,10 +67,7 @@ export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTML
   const inScope=()=>books.filter(r=>r.owner===author()&&r.data.book===book)
   const error=(e:any)=>{root.querySelector('output')!.textContent=e?.message||String(e)}
   async function save(row?:BookRow,data?:any){
-    const q=bookTable()
-    const op=row?(data?q.update({data,revision:row.revision+1}):q.delete()).eq('id',row.id).eq('revision',row.revision)
-      :q.insert({kind:data.book==null?6:kind===7?2:kind,owner:data.book==null?owner:author(),data})
-    const result=await op.select('id').single()
+    const result=await writeBook(row,kind===7?2:kind,row?row.owner:data.book==null?owner:author(),data)
     if(result.error)throw Error('Não foi possível salvar. Confira sua permissão e recarregue o catálogo.')
     if(data&&data.book==null)book=result.data.id
     await loadBooks()

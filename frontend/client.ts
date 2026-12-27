@@ -60,7 +60,9 @@ document.addEventListener('input',ev=>{
 })
 window.onbeforeunload=e=>{if(dirty||photoPending||editingPage()){void saver?.flush();e.preventDefault();e.returnValue=true}}
 window.addEventListener('pageshow',e=>{if(e.persisted&&!editingPage()&&!dirty)location.reload()})
-const online=document.documentElement.hasAttribute('data-cloud')
+const dev=document.documentElement.hasAttribute('data-dev')
+const online=!dev&&document.documentElement.hasAttribute('data-cloud')
+const supportsBooks=online||dev
 let accountId:number|string=0,libraryRevision=0
 let openAgent:number|undefined
 async function request(path:string,method='GET',data?:unknown){
@@ -638,8 +640,9 @@ document.onkeydown=e=>{if(e.key==='Enter'&&e.target instanceof HTMLInputElement&
 type Account={id:number|string,name:string,revision:number,library:ReturnType<typeof readLibrary>}
 async function enter(user:Account){
   let admin=false
-  if(online)await (await import('./books/sharing.ts')).acceptBook(user.name)
-  if(online){
+  if(dev)(await import('./services/web.ts')).setLocalOwner(String(user.id))
+  if(supportsBooks)await (await import('./books/sharing.ts')).acceptBook(user.name)
+  if(supportsBooks){
     admin=await (await import('./services/web.ts')).loadBooks()
     const personal=document.createElement('button')
     personal.textContent='Meus livros'
@@ -654,11 +657,11 @@ async function enter(user:Account){
     }
   }
   accountId=user.id
-  if(!online){
+  if(!supportsBooks){
     const {installBooks}=await import('../shared/books/books.ts')
     installBooks(await request('books'))
   }
-  if(online)window.onhashchange=async()=>{
+  if(supportsBooks)window.onhashchange=async()=>{
     if(!location.hash.startsWith('#livro='))return
     await (await import('./books/sharing.ts')).acceptBook(user.name)
     await (await import('./services/web.ts')).loadBooks()
@@ -673,7 +676,7 @@ async function enter(user:Account){
     agents=result.agents.map((a:Agent)=>Object.assign(existing.get(a.id)??{},a))
     render()
   })
-  const separatePage=await showPage(online?String(user.id):null,admin)
+  const separatePage=await showPage(supportsBooks?String(user.id):null,admin)
   if(!separatePage)await refresh()
   $('#access').remove()
   $('[data-action=logout]').textContent='Sair · '+user.name
@@ -699,6 +702,7 @@ async function start(){
     $('#access p').textContent=first?'A primeira conta receberá as fichas antigas deste computador e os personalizados deste navegador.':register?'A nova conta começa sem fichas ou personalizados.':'Acesse suas fichas e seus personalizados neste computador.'
     if(online)$('#access p').textContent=register?'Crie sua conta online com e-mail e senha.':'Entre com seu e-mail para acessar suas fichas e personalizados.'
     if(online&&location.hash.startsWith('#livro='))$('#access p').textContent='Entre para aceitar o livro compartilhado. Se criar uma conta, abra o link novamente após confirmar o e-mail.'
+    if(dev)$('#access p').textContent=first?'Crie o administrador local. Use dados fictícios. A conta recebe três fichas de exemplo.':'Use apenas contas de teste deste computador.'
     again.parentElement!.hidden=again.disabled=!register
     password.autocomplete=register?'new-password':'current-password'
     submit.textContent=register?'Criar conta':'Entrar'
@@ -716,10 +720,10 @@ async function start(){
     message.textContent=''
     try{
       const key='veu-personalizados-v1'
-      const legacy=first?JSON.parse(localStorage.getItem(key)??'[[],[],[]]'):undefined
+      const legacy=first&&!dev?JSON.parse(localStorage.getItem(key)??'[[],[],[]]'):undefined
       const user=await request(register?'register':'login','POST',{name:username.value,password:password.value,first,
-        library:legacy,migrated:first&&!!localStorage.getItem(key+'-fichas-v1')})
-      if(first){
+        library:legacy,migrated:first&&!dev&&!!localStorage.getItem(key+'-fichas-v1')})
+      if(first&&!dev){
         localStorage.removeItem(key)
         localStorage.removeItem(key+'-fichas-v1')
       }
@@ -746,7 +750,7 @@ function busySheet(){
   return !!document.getElementById('workspace')||dirty||photoPending||!!document.querySelector('dialog.catalogModal[open]')||dialog.open&&!openAgent
 }
 async function refreshBooks(){
-  if(!online||!accountId||checkingBooks||document.hidden||busySheet())return
+  if(!supportsBooks||!accountId||checkingBooks||document.hidden||busySheet())return
   const links=new Map<string,number>()
   for(const a of agents)for(const list of a.records?.lists??[])for(const e of list){
     if(e.bookEntry)links.set(e.bookEntry,Math.min(links.get(e.bookEntry)??Infinity,e.bookRevision??0))
@@ -757,7 +761,7 @@ async function refreshBooks(){
     const web=await import('./services/web.ts')
     const keys=[...links.keys()].filter(k=>/^[a-f0-9-]{36}$/i.test(k))
     for(let i=0;i<keys.length;i+=40){
-      const {data,error}=await web.bookTable().select('id,revision').in('id',keys.slice(i,i+40))
+      const {data,error}=await web.revisions(keys.slice(i,i+40))
       if(error)throw error
       if(!data.some(r=>r.revision>links.get(r.id)!))continue
       if(busySheet())return
@@ -774,7 +778,7 @@ async function refreshBooks(){
 }
 window.addEventListener('books-refresh',refreshBooks)
 window.addEventListener('focus',refreshBooks)
-if(online)window.setInterval(refreshBooks,20000)
+if(supportsBooks)window.setInterval(refreshBooks,20000)
 async function reloadLinked(){
   const user=await request('session')
   if(user.id!==accountId||user.revision<=libraryRevision)return

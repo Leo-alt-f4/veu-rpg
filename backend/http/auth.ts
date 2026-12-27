@@ -8,7 +8,7 @@ import {records,validRecords,type Entry} from '../../shared/agents/records.ts'
 const derive=promisify(scrypt)
 export const ownerData=(u:any)=>({id:u.id,name:u.name,revision:u.revision,library:JSON.parse(u.library)})
 
-export function createAuth(store:ReturnType<typeof openStore>){
+export function createAuth(store:ReturnType<typeof openStore>,cookie="veu"){
   const {db,first,transaction,sheets,sync}=store
   const failures=new Map<string,{until:number,count:number}>()
   return async function authenticate(register:boolean,data:any,token:string,res:ServerResponse,send:(code:number,data:unknown)=>void){
@@ -46,7 +46,7 @@ export function createAuth(store:ReturnType<typeof openStore>){
     const next=randomBytes(32).toString('hex')
     db.prepare('DELETE FROM sessions WHERE expires<=? OR token=?').run(Date.now(),token)
     db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(next,id,Date.now()+86400000)
-    res.setHeader('Set-Cookie','veu='+next+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400')
+    res.setHeader('Set-Cookie',cookie+'='+next+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400')
     return send(200,ownerData(db.prepare('SELECT * FROM users WHERE id=?').get(id)))
   }
 }

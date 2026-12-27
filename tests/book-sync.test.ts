@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {blank,valid} from '../shared/agents/model.ts'
 import {entry} from '../shared/agents/records.ts'
 import {installBooks,bookAccess,canEditBook} from '../shared/books/books.ts'
-import {syncBooks} from '../frontend/services/book-sync.ts'
+import {syncBooks} from '../shared/books/book-sync.ts'
 import {catalogs} from '../shared/books/catalog.ts'
 import {collectTemplates} from '../shared/agents/templates.ts'
 

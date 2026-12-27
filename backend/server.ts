@@ -1,3 +1,5 @@
+import {sandboxBooks} from './storage/sandbox.ts'
+import {syncBooks} from '../shared/books/book-sync.ts'
 import {createAuth,ownerData} from './http/auth.ts'
 import {applyTemplates,linkTemplates} from '../shared/agents/templates.ts'
 import {records,validRecords,type Entry} from '../shared/agents/records.ts'
@@ -10,11 +12,13 @@ import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {valid} from '../shared/agents/model.ts'
 
-export function app(file:string,seed=false,localBooks=readLocalBooks()){
+export function app(file:string,seed=false,localBooks=readLocalBooks(),dev=false){
   if(localBooks.length)installBooks(localBooks)
   const store=openStore(file,seed)
   const {db,encode,transaction,insert,first,sheets,sync}=store
-  const authenticate=createAuth(store)
+  const cookie=dev?'veu_dev':'veu'
+  const catalog=dev?sandboxBooks(db):null
+  const authenticate=createAuth(store,cookie)
   const server=createServer(async(req,res)=>{
     const send=(code:number,data:unknown)=>res.writeHead(code,{'Content-Type':'application/json'}).end(JSON.stringify(data))
     res.setHeader('Cache-Control','no-store')
@@ -24,9 +28,9 @@ export function app(file:string,seed=false,localBooks=readLocalBooks()){
     const url=req.url||''
     try{
       if(req.method==='GET'&&!url.startsWith('/api/')){
-        return serveAsset(url,res)
+        return serveAsset(url,res,dev)
       }
-      const token=req.headers.cookie?.match(/(?:^|;\s*)veu=([a-f0-9]{64})(?:;|$)/)?.[1]??''
+      const token=req.headers.cookie?.split(/;\s*/).find(s=>s.startsWith(cookie+'='))?.slice(cookie.length+1)??''
       const session=()=>db.prepare('SELECT users.id,name,revision,library FROM sessions JOIN users ON users.id=sessions.user WHERE token=? AND expires>?').get(token,Date.now())
       if(req.method==='GET'&&url==='/api/session'){
         const u=session()
@@ -44,15 +48,28 @@ export function app(file:string,seed=false,localBooks=readLocalBooks()){
       const data=JSON.parse(body||'{}')
       const register=url==='/api/register'
       if(req.method==='POST'&&(register||url==='/api/login')){
+        if(dev&&register){delete data.library;delete data.migrated}
         return await authenticate(register,data,token,res,send)
       }
       const user=session()
       if(!user||req.headers['x-veu-user']!==String(user.id))return send(401,'Entre novamente na sua conta.')
       const owner=Number(user.id)
+      if(catalog&&url==='/api/dev-books'&&req.method==='POST'){
+        try{return send(200,catalog(String(owner),data.op,data))}
+        catch(err){return send(400,(err as Error).message)}
+      }
+      if(catalog&&url.startsWith('/api/agents')){
+        installBooks(catalog(String(owner),'list',{}).rows)
+        if(req.method==='GET')transaction(()=>{
+          for(const sheet of sheets(owner)){
+            if(syncBooks([sheet])&&valid(sheet))db.prepare('UPDATE agents SET sheet=?,version=version+1 WHERE id=? AND owner=?').run(encode(sheet),sheet.id,owner)
+          }
+        })
+      }
       if(req.method==='GET'&&url==='/api/books')return send(200,localBooks)
       if(req.method==='POST'&&url==='/api/logout'){
         db.prepare('DELETE FROM sessions WHERE token=?').run(token)
-        res.setHeader('Set-Cookie','veu=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
+        res.setHeader('Set-Cookie',cookie+'=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0')
         return send(200,true)
       }
       const library=JSON.parse(String(user.library))

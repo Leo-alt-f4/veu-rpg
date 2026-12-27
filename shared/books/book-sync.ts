@@ -1,8 +1,8 @@
-import {catalogs,recordDescription} from '../../shared/books/catalog.ts'
-import {templateKey} from '../../shared/agents/templates.ts'
-import type {Sheet} from '../../shared/agents/model.ts'
-import {prepare,base,recalculate} from '../../shared/rules/progression.ts'
-import type {Entry} from '../../shared/agents/records.ts'
+import {catalogs,recordDescription} from './catalog.ts'
+import {templateKey} from '../agents/templates.ts'
+import type {Sheet} from '../agents/model.ts'
+import {prepare,base,recalculate} from '../rules/progression.ts'
+import type {Entry} from '../agents/records.ts'
 
 export function syncBooks(sheets:Sheet[]){
   const ids=catalogs.map(list=>new Map(list.filter(e=>e.bookEntry).map(e=>[e.bookEntry,e])))

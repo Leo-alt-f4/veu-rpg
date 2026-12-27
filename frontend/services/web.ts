@@ -1,10 +1,11 @@
 import {createClient} from '@supabase/supabase-js'
-import {syncBooks} from './book-sync.ts'
+import {syncBooks} from '../../shared/books/book-sync.ts'
 import {valid} from '../../shared/agents/model.ts'
 import {emptyState,change} from './web-state.ts'
 
 const db=createClient('https://huzrpddqbrdmfbarvhvi.supabase.co','sb_publishable_Tr6UQQP-41LcRgt3TcqCSQ_SqKlIxOa')
 export let permissions:Record<string,boolean>={}
+export function setLocalOwner(_id:string){throw Error('Ambiente incompatível.')}
 export async function shareBook(op:string,target?:string,person?:string){
   const {data,error}=await db.rpc('veu_share_book',{op,target:target??null,person:person??null})
   if(error)throw Error(error.message)
@@ -15,7 +16,14 @@ export async function currentOwner(){
   if(!user)throw Error('Entre na sua conta.')
   return user.id
 }
-export const bookTable=()=>db.from('veu_books')
+const bookTable=()=>db.from('veu_books')
+export const revisions=(ids:string[])=>bookTable().select('id,revision').in('id',ids)
+export function writeBook(row:{id:string,revision:number}|undefined,kind:number,owner:string|null,data:any){
+  const q=bookTable()
+  const op=row?(data?q.update({data,revision:row.revision+1}):q.delete()).eq('id',row.id).eq('revision',row.revision)
+    :q.insert({kind,data,owner})
+  return op.select('id').single()
+}
 export async function loadBooks(){
   const rows=[]
   for(let offset=0;;offset+=500){

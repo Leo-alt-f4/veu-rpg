@@ -2,6 +2,16 @@
 
 Este projeto é feito por um fã de RPGs, com o intuito de ajudar outras pessoas a terem um programa simples para suas mesas. O projeto ainda está em produção, podendo haver problemas que serão ajustados no futuro.
 
+## Ambiente de testes da develop
+
+Com Node.js 24 ou superior, execute `npm run dev` na raiz e abra [Agentes](http://127.0.0.1:4180/agentes). Confira a faixa **DEVELOP**. O mesmo processo serve o frontend e a API em loopback. Atualize a página após alterar o frontend e reinicie o processo ao alterar o backend.
+
+Crie um usuário fictício com senha exclusiva. O primeiro cadastro recebe três fichas de exemplo e administra o catálogo sintético. Outras contas começam vazias. Para testar compartilhamento, abra o link local em outro perfil do navegador com uma segunda conta. Os links funcionam apenas nesta máquina.
+
+O banco persiste em `%LOCALAPPDATA%\veu-rpg\develop\sandbox.sqlite` no Windows ou em `~/veu-rpg/develop/sandbox.sqlite` quando LOCALAPPDATA não está definido. Para começar do zero, pare o processo e renomeie o arquivo, preservando a cópia anterior. Não é necessário importar dados de produção nem baixar os livros oficiais.
+
+Este ambiente usa autenticação e permissões locais. E-mail, políticas do Postgres e infraestrutura da Vercel ficam fora dos testes. O comando `npm start` continua sendo a versão local tradicional. Prévias antigas da Vercel continuam apontando para a nuvem.
+
 ## Estrutura do projeto
 
 | Pasta | Responsabilidade |
