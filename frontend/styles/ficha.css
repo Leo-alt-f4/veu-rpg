@@ -13,7 +13,17 @@
 .improvements,.modUsage{background:#151515;border:1px solid #383838;padding:14px;border-radius:5px;margin:16px 0;min-width:0}
 .improvements .row,.modChoose{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .modChoose{margin-top:12px}
-.modChoose select{min-width:0;flex:1 1 170px}
+.modChoose input{min-width:0;flex:1 1 170px}
+.improvements .modSearch{width:100%;margin:12px 0 8px}
+.modChoices{max-height:clamp(190px,36vh,360px);overflow:auto;scrollbar-gutter:stable;scroll-padding-top:34px}
+.modChoices h4{position:sticky;top:0;background:#151515;color:var(--accent-text);padding:8px 0;margin:0;font-size:14px}
+.modOption{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#242424;margin-bottom:5px;border-radius:4px;padding:10px 12px;overflow-wrap:anywhere}
+.modOption small{display:block;margin-top:4px;color:#ddd;font-size:13px;line-height:1.45}
+.modOption .modReason{color:#ffce8e}
+.modOption button.primary{flex:none;width:34px;height:32px;padding:0;font-size:21px}
+.modOption button:disabled{opacity:.4;cursor:not-allowed}
+.modCustom{margin-top:12px}
+.modCustom summary{cursor:pointer;font-size:13px;color:var(--accent-text)}
 .improvements output,.modUsage legend,.modRows b{color:var(--accent-text)}
 .modRows>div{background:#232323;padding:10px 12px;border-radius:4px;margin-top:10px;overflow-wrap:anywhere}
 .modRows .row button{font-size:20px;padding:1px 6px}

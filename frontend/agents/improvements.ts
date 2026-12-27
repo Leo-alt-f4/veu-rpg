@@ -20,19 +20,18 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
   const current=():Entry=>({...item,name:value('Nome*'),fields:{...params,Tag:value('Tag'),Tipo:value('Tipo'),Proteção:value('Proteção'),Munição:value('Munição'),Disparo:value('Disparo')},
     category:['0','I','II','III','IV'].indexOf(value('Categoria*')),spaces:Number(value('Espaços*')),extras:selected})
   host.innerHTML=`<div class="row"><b>Modificações e maldições</b><output></output></div>
-    <div class="modChoose"><select aria-label="Modificação ou maldição"></select><button type="button" class="primary">Adicionar</button></div>
-    <p aria-live="polite"></p><div class="modRows"></div>`
-  const picker=host.querySelector('select')!,add=host.querySelector('button')!,hint=host.querySelector('p')!
+    <div class="modRows"></div>
+    <input class="modSearch" type="search" placeholder="Buscar por nome, elemento ou efeito" aria-label="Buscar melhorias">
+    <div class="modChoices" tabindex="0" role="region" aria-label="Melhorias compatíveis"></div>
+    <details class="modCustom"><summary>Outra melhoria personalizada</summary>
+      <div class="modChoose"><input placeholder="Nome da melhoria" maxlength="150" aria-label="Nome da melhoria personalizada">
+      <button type="button" class="primary">Adicionar</button></div>
+    </details><p role="status"></p>`
+  const search=host.querySelector<HTMLInputElement>('.modSearch')!
+  const choices=host.querySelector<HTMLElement>('.modChoices')!
+  const custom=host.querySelector<HTMLInputElement>('.modChoose input')!
+  const hint=host.querySelector('p')!
   const rows=host.querySelector<HTMLElement>('.modRows')!
-  const custom=document.createElement('input')
-  custom.placeholder='Nome da melhoria personalizada'
-  custom.maxLength=150
-  hint.after(custom)
-  function explain(){
-    custom.hidden=picker.value!=='Outra'
-    hint.textContent=lookupMod(picker.value)?.help??''
-    add.disabled=!picker.value
-  }
   function issue(e:Entry,name:string){
     const m=lookupMod(name)
     if(!m)return ''
@@ -42,23 +41,27 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
     if(e.kind===2&&['Reforçada','Discreta'].includes(m.name)&&hasMod(e,'Reforçada')&&hasMod(e,'Discreta'))return 'Reforçada e Discreta são incompatíveis.'
     return ''
   }
-  function draw(){
-    const e=current(),previous=picker.value
-    picker.replaceChildren(new Option('Escolher modificação ou maldição',''))
-    const groups=new Map<string,HTMLOptGroupElement>()
-    for(const m of modifications){
-      if(!eligible(e,m)||hasMod(e,m.name))continue
+  function showChoices(){
+    const e=current(),query=norm(search.value)
+    const groups=new Map<string,string[]>()
+    const options=modifications.filter(m=>eligible(e,m)&&!hasMod(e,m.name))
+    for(const m of options.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))){
       const label=m.element?'Maldições · '+m.element:'Modificações'
-      if(!groups.has(label)){
-        const group=document.createElement('optgroup')
-        group.label=label;groups.set(label,group);picker.append(group)
-      }
-      const option=new Option(m.name,m.name)
-      groups.get(label)!.append(option)
+      if(!norm([label,m.name,m.help].join(' ')).includes(query))continue
+      const reason=issue({...e,extras:[...selected,m.name]},m.name)
+      if(!groups.has(label))groups.set(label,[])
+      groups.get(label)!.push(`<div class="modOption"><div><b>${clean(m.name)}</b>
+        <small>${clean(m.help)}</small>${reason?'<small class="modReason">'+clean(reason)+'</small>':''}</div>
+        <button type="button" class="primary" data-mod="${clean(m.name)}" aria-label="Adicionar ${clean(m.name)}" ${reason?'disabled':''}>+</button></div>`)
     }
-    picker.add(new Option('Outra melhoria…','Outra'))
-    if(Array.from(picker.options).some(o=>o.value===previous))picker.value=previous
-    explain()
+    choices.innerHTML=[...groups].sort(([a],[b])=>a==='Modificações'?-1:b==='Modificações'?1:a.localeCompare(b,'pt-BR'))
+      .map(([label,items])=>'<h4>'+label+'</h4>'+items.join('')).join('')||
+      '<p>'+(query?'Nenhuma melhoria encontrada.':e.kind===1&&!eligible(e,lookupMod('Dum Dum')!)?'Dum Dum e Explosiva exigem balas curtas ou longas.':'Não há outras melhorias disponíveis para este tipo de item.')+'</p>'
+  }
+  function draw(){
+    const e=current()
+    hint.textContent=''
+    showChoices()
     const n=itemCategory(e)
     host.querySelector('output')!.textContent='Categoria '+(['0','I','II','III','IV'][n]??(n+' · acima de IV'))+' · '+spaces(e)+' espaço(s)'
     rows.replaceChildren()
@@ -98,14 +101,25 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
       rows.append(row)
     })
   }
-  picker.onchange=explain
-  add.onclick=()=>{
-    const name=picker.value==='Outra'?custom.value.trim():picker.value
+  function add(name:string){
     const e=current()
     const problem=!name?'Informe um nome.':hasMod(e,name)?'Já adicionada.':selected.length>=30?'Limite de 30 melhorias.':issue({...e,extras:[...selected,name]},name)
     if(problem){hint.textContent=problem;return}
     selected.push(lookupMod(name)?.name??name)
-    custom.value='';picker.value='';draw()
+    custom.value='';search.value='';draw()
+    hint.textContent='Melhoria adicionada — '+name
+  }
+  choices.onclick=ev=>{
+    const button=(ev.target as Element).closest<HTMLButtonElement>('button[data-mod]')
+    if(button&&!button.disabled)add(button.dataset.mod!)
+  }
+  host.querySelector<HTMLButtonElement>('.modChoose button')!.onclick=()=>add(custom.value.trim())
+  search.oninput=()=>{showChoices();choices.scrollTop=0}
+  host.onkeydown=ev=>{
+    if(ev.key==='Enter'&&(ev.target===custom||ev.target===search)){
+      ev.preventDefault()
+      if(ev.target===custom)add(custom.value.trim())
+    }
   }
   form.addEventListener('change',ev=>{
     if(['Tag','Tipo','Disparo','Munição','Proteção','Espaços*','Categoria*','Nome*'].includes((ev.target as HTMLInputElement).name))draw()
