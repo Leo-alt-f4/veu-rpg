@@ -1,3 +1,4 @@
+import {bookMods,scopes} from '../rules/modifications.ts'
 import {catalogs,paths,bookMeta} from './catalog.ts'
 import {origins,roles,bookNames} from '../agents/creation.ts'
 import {classes,roleBases,hiddenRoles} from '../agents/model.ts'
@@ -18,6 +19,7 @@ function safeCustom({kind,data:d}:BookRow){
   if(['detail','story','element','summary','prof','power','symbol'].some(k=>d[k]!=null&&typeof d[k]!=='string'))return false
   if(kind===6)return true
   if(typeof d.book!=='string')return false
+  if(kind===2&&d.improvement===true)return scopes.has(d.scope)&&typeof d.detail==='string'&&d.detail.length<=20000&&d.name.length<=100&&typeof d.element==='string'&&d.element.length<=50
   if(kind===5)return [0,1,2,5].includes(d.group)
   if(kind===4)return [0,1,2,3,4].includes(d.base)&&typeof d.power==='string'&&typeof d.summary==='string'&&typeof d.prof==='string'&&typeof d.detail==='string'
   if(kind===3)return Array.isArray(d.trained)&&d.trained.every((v:any)=>typeof v==='string'&&!/[<>&"]/.test(v))&&typeof d.power==='string'
@@ -27,7 +29,10 @@ export function installBooks(rows:BookRow[]){
   const owners=new Map(rows.filter(r=>r.owner&&r.kind===6&&safeCustom(r)).map(r=>[r.id,r.owner]))
   rows=rows.filter(r=>!r.owner||safeCustom(r)&&(r.kind===6||owners.get(r.data.book)===r.owner))
     .sort((a,b)=>Number(!!a.owner)-Number(!!b.owner))
+  // Melhorias são um subtipo de item no armazenamento compartilhado.
+  rows=rows.map(r=>r.owner&&r.kind===2&&r.data.improvement===true?{...r,kind:7}:r)
   books.splice(0,books.length,...rows)
+  bookMods.length=0
   const custom=rows.filter(r=>r.kind===6)
   bookNames.splice(2,Infinity,...custom.map(r=>r.data.name))
   classes.splice(0,classes.length,...core)
@@ -43,6 +48,10 @@ export function installBooks(rows:BookRow[]){
     const index=custom.findIndex(r=>r.id===data.book)
     if(typeof data.book==='string'&&index<0)continue
     const d={...data,book:index<0?data.book:index+2}
+    if(kind===7){
+      bookMods.push({key:'@'+id+' '+d.name,name:d.name,scope:d.scope,element:d.element,help:d.detail,source:bookNames[d.book]})
+      continue
+    }
     if(kind===3)origins.push(d)
     if(kind===4){
       const i=core.indexOf(d.name)

@@ -1,7 +1,7 @@
 import {skills} from '../../shared/agents/model.ts'
 import {availableElements,type Entry,type Records} from '../../shared/agents/records.ts'
 import {catalogs} from '../../shared/books/catalog.ts'
-import {automatic,eligible,hasMod,itemCategory,lookupMod,modifications,modesFor,norm,spaces} from '../../shared/rules/modifications.ts'
+import {automatic,eligible,hasMod,itemCategory,lookupMod,bookMods,modTitle,modifications,modesFor,norm,spaces} from '../../shared/rules/modifications.ts'
 import {clean} from './wizard.ts'
 
 export function itemControls(e:Entry){
@@ -36,6 +36,7 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
     const m=lookupMod(name)
     if(!m)return ''
     if(!eligible(e,m))return 'Incompatível com o tipo de item.'
+    if(m.key)return ''
     if(m.name==='Compensador'&&!automatic(e))return 'Exige disparo automático ou Ferrolho Automático.'
     if(m.name==='Aprimorado (função adicional)'&&!hasMod(e,'Função Adicional'))return 'Adicione Função Adicional primeiro.'
     if(e.kind===2&&['Reforçada','Discreta'].includes(m.name)&&hasMod(e,'Reforçada')&&hasMod(e,'Discreta'))return 'Reforçada e Discreta são incompatíveis.'
@@ -44,18 +45,19 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
   function showChoices(){
     const e=current(),query=norm(search.value)
     const groups=new Map<string,string[]>()
-    const options=modifications.filter(m=>eligible(e,m)&&!hasMod(e,m.name))
+    const options=[...modifications,...bookMods].filter(m=>eligible(e,m)&&!selected.some(key=>lookupMod(key)===m))
     for(const m of options.sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))){
       const label=m.element?'Maldições · '+m.element:'Modificações'
-      if(!norm([label,m.name,m.help].join(' ')).includes(query))continue
-      const reason=issue({...e,extras:[...selected,m.name]},m.name)
+      if(!norm([label,m.name,m.source??'',m.help].join(' ')).includes(query))continue
+      const key=m.key??m.name
+      const reason=issue({...e,extras:[...selected,key]},key)
       if(!groups.has(label))groups.set(label,[])
       groups.get(label)!.push(`<div class="modOption"><div><b>${clean(m.name)}</b>
-        <small>${clean(m.help)}</small>${reason?'<small class="modReason">'+clean(reason)+'</small>':''}</div>
-        <button type="button" class="primary" data-mod="${clean(m.name)}" aria-label="Adicionar ${clean(m.name)}" ${reason?'disabled':''}>+</button></div>`)
+        <small>${m.source?clean(m.source)+' · ':''}${clean(m.help)}</small>${reason?'<small class="modReason">'+clean(reason)+'</small>':''}</div>
+        <button type="button" class="primary" data-mod="${clean(key)}" aria-label="Adicionar ${clean(m.name)}" ${reason?'disabled':''}>+</button></div>`)
     }
     choices.innerHTML=[...groups].sort(([a],[b])=>a==='Modificações'?-1:b==='Modificações'?1:a.localeCompare(b,'pt-BR'))
-      .map(([label,items])=>'<h4>'+label+'</h4>'+items.join('')).join('')||
+      .map(([label,items])=>'<h4>'+clean(label)+'</h4>'+items.join('')).join('')||
       '<p>'+(query?'Nenhuma melhoria encontrada.':e.kind===1&&!eligible(e,lookupMod('Dum Dum')!)?'Dum Dum e Explosiva exigem balas curtas ou longas.':'Não há outras melhorias disponíveis para este tipo de item.')+'</p>'
   }
   function draw(){
@@ -89,9 +91,10 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
     selected.forEach((name,i)=>{
       const m=lookupMod(name),row=document.createElement('div')
       const warning=issue(e,name)
-      row.innerHTML='<div class="row"><b>'+clean(name)+(m?.element?' · '+m.element:'')+'</b><button type="button" aria-label="Remover '+clean(name)+'">×</button></div><small>'+clean(m?.help??'Melhoria personalizada')+'</small>'
+      row.innerHTML='<div class="row"><b>'+clean(modTitle(name))+(m?.element?' · '+clean(m.element):'')+'</b><button type="button" aria-label="Remover '+clean(modTitle(name))+'">×</button></div><small>'+clean(m?.help??'Melhoria personalizada')+'</small>'
       if(warning)row.insertAdjacentHTML('beforeend','<p role="alert">'+warning+'</p>')
       row.querySelector('button')!.onclick=()=>{selected.splice(i,1);draw()}
+      if(m?.key){rows.append(row);return}
       if(m?.name==='Antielemento'||m?.name==='Proteção Elemental')parameter(row,m.name,'Elemento',availableElements(data))
       if(m?.name==='Instrumental'||m?.name==='Função Adicional')parameter(row,m.name,'Perícia',skills)
       if(m?.name==='Ritualística'||m?.name==='Conjuração'){
@@ -105,9 +108,9 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
     const e=current()
     const problem=!name?'Informe um nome.':hasMod(e,name)?'Já adicionada.':selected.length>=30?'Limite de 30 melhorias.':issue({...e,extras:[...selected,name]},name)
     if(problem){hint.textContent=problem;return}
-    selected.push(lookupMod(name)?.name??name)
+    selected.push(lookupMod(name)?.key??lookupMod(name)?.name??name)
     custom.value='';search.value='';draw()
-    hint.textContent='Melhoria adicionada — '+name
+    hint.textContent='Melhoria adicionada — '+modTitle(name)
   }
   choices.onclick=ev=>{
     const button=(ev.target as Element).closest<HTMLButtonElement>('button[data-mod]')
@@ -129,7 +132,7 @@ export function improvements(form:HTMLFormElement,item:Entry,data?:Records){
     const e=current()
     for(const name of selected){
       const msg=issue(e,name)
-      if(msg&&(!item.extras?.includes(name)||!issue(item,name)))throw Error(name+' · '+msg)
+      if(msg&&(!item.extras?.includes(name)||!issue(item,name)))throw Error(modTitle(name)+' · '+msg)
     }
     if(hasMod(e,'Aprimorado')&&value('Perícia vinculada')==='Nenhuma')throw Error('Selecione a perícia vinculada para Aprimorado.')
     if(hasMod(e,'Função Adicional')&&value('Função Adicional')===value('Perícia vinculada'))throw Error('Escolha uma segunda perícia diferente.')

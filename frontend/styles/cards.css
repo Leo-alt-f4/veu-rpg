@@ -154,3 +154,39 @@ header nav:has([data-action=books]) button{font-size:clamp(14px,1.5vw,20px);max-
 }
 @media(max-width:840px){main section{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:570px){main section{grid-template-columns:1fr;gap:18px}.agentActions{margin-bottom:20px}#filters{gap:5px}}
+/* Biblioteca, agentes e navegação. As fichas mantêm a paleta da afinidade. */
+:root:not([data-affinity]){
+  --violet:#b59aff;--accent:#7546d1;--accent-text:#c9b7ff;--tint:#31234d;
+  --line:#353451;--card:#19192c;background:#0e1020
+}
+body:has(#workspace),body:has(main:not([hidden])){
+  background:radial-gradient(ellipse at 12% 0,#492b7366,transparent 52rem),
+    radial-gradient(ellipse at 96% 10%,#17475855,transparent 42rem),#0e1020
+}
+body>header{background:#101124ed;border-bottom:1px solid #393755}
+body>header nav button.active,body>header nav button:hover{color:#d1bdff;border-color:#a580ff}
+#workspace .crumbs a,#workspace .collectionLinks a[aria-current=page]{color:#7ddbd6}
+#workspace h1,main .agentTitle h1{border-left:4px solid #ad86ff;padding-left:14px;color:#f7f3ff}
+#workspace .collections a,main section article,main section.list article{
+  --tone:#b499ff;background:linear-gradient(125deg,#242040,#171b30);
+  border:1px solid #393858;border-radius:12px;box-shadow:0 8px 24px #07071844
+}
+#workspace .collections a:nth-child(2){--tone:#f397bd}
+#workspace .collections a:nth-child(3){--tone:#6cddd0}
+#workspace .collections a{border-top:3px solid var(--tone);background:linear-gradient(135deg,color-mix(in srgb,var(--tone) 14%,#15172b),#141627)}
+#workspace .collections a :is(span,b){color:var(--tone)}
+#workspace .collections a:hover,main section article:hover{border-color:var(--tone);box-shadow:0 8px 28px #08072088}
+#workspace .editorBooks form,#workspace .inlineEditor,#workspace .catalogItem,
+#workspace .editFoot,#workspace .editorBooks form>.row:last-child{background:#191b31;border-color:#393858}
+#workspace .editorBooks :is(input,select,textarea),#workspace .entryForm :is(input,select,textarea),main>.search input{background:#101326;border:1px solid #474666;border-radius:7px}
+#workspace :is(input,button,select,textarea,a):focus-visible{outline:2px solid #75dace;outline-offset:2px}
+#workspace .bookTabs button{background:#22243f;border:1px solid #414360;color:#dfddf5;border-radius:8px}
+#workspace .bookTabs button:hover{border-color:#b398f9}
+#workspace .editorBooks .bookTabs:first-of-type{border-color:#434263}
+#workspace .bookTabs:first-of-type button{padding:14px 20px;font-weight:600}
+#workspace button.primary,main .agentActions .primary{background:linear-gradient(115deg,#7040bd,#5738ae);border-color:#a882ff;color:white}
+#workspace .bookTabs:first-of-type button.primary,#workspace #newBook{background:#174748;border:1px solid #47bdb3;color:#aefdf0}
+#workspace .editorBooks #resultsBooks button{background:#1a1d33;border-color:#353953;border-radius:8px;margin:8px 0}
+#workspace .editorBooks #resultsBooks button:hover{background:#272644;border-color:#ab90fa}
+#workspace .editorBooks #resultsBooks small{color:#9ddedc}
+#workspace .editorBooks #resultsBooks b{min-width:0;overflow-wrap:anywhere}

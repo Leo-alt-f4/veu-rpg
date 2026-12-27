@@ -1,7 +1,7 @@
 import {skills,baseRole,examples,type Sheet,type Attack} from '../agents/model.ts'
 
 import {trailEffects} from './trail-effects.ts'
-import {ammoFor,ammoType,armorType,automatic,enabled,hasMod as mods,weaponRange,weaponType} from './modifications.ts'
+import {modTitle,ammoFor,ammoType,armorType,automatic,enabled,hasMod as mods,weaponRange,weaponType} from './modifications.ts'
 import {entry,powerRank,protection,type Entry} from '../agents/records.ts'
 
 const conditional=new Map<string,[string,string[],number]>([
@@ -110,10 +110,10 @@ export function combatAttacks(a:Sheet):CombatAttack[]{
     result.push({weapon,name,description,image,damage:weapon.rolls[0],secondary,
       critical:margin+'/x'+(crit.multiplier+Number(!!ammo&&mods(ammo,'Dum Dum'))),extras:extra.length?extra:undefined,
       fields:{...fields,'Perícia':melee?'Luta':'Pontaria','Atributo Dano':strength?'Força':'Nenhum',
-        Alcance:weaponRange(weapon),Munição:ammo?[ammo.name,...ammo.extras??[]].join(' · '):ammoType(weapon),
+        Alcance:weaponRange(weapon),Munição:ammo?[ammo.name,...ammo.extras?.map(modTitle)??[]].join(' · '):ammoType(weapon),
         ...(mods(weapon,'Calibre Grosso')&&!ammo?{Aviso:'Equipe munição de calibre grosso'}:{}),
         ...(energy?{'Tipo de Dano':'Energia · ignora RD'}:{}),
-        'Melhorias':weapon.extras?.join(', ')||''}})
+        'Melhorias':weapon.extras?.map(modTitle).join(', ')||''}})
   }
   if(trail.third&&trail.element==='Sangue'){
     result.push({name:'Mordida',damage:'1d8',critical:'20/x2',weapon:entry('Mordida',0),

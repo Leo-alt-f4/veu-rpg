@@ -1,6 +1,12 @@
 import type {Entry} from '../agents/records.ts'
 
-type Mod={name:string,help:string,element:string,scope:string}
+type Mod={name:string,help:string,element:string,scope:string,key?:string,source?:string}
+export const scopes=new Map(Object.entries({
+  arma:'Armas',fogo:'Armas de fogo',comum:'Armas que não são de fogo',corpo:'Armas corpo a corpo',
+  balas:'Balas curtas e longas',proteção:'Proteções',pesada:'Proteções pesadas',leve:'Proteções leves',
+  leveOuArma:'Armas e proteções leves',acessório:'Acessórios'
+}))
+export const bookMods:Mod[]=[]
 export const modifications:Mod[]=[]
 function group(scope:string,element:string,rows:string){
   for(const line of rows.split('\n')){
@@ -99,6 +105,7 @@ export function eligible(e:Entry,m:Mod){
     case 'corpo':return e.kind===0&&weaponType(e)==='Corpo a Corpo'
     case 'balas':return e.kind===1&&/^balas (curtas|longas)$/.test(norm(ammoType(e)||e.name))
     case 'pesada':return e.kind===2&&armorType(e)==='Pesada'
+    case 'leve':return e.kind===2&&armorType(e)==='Leve'
     case 'leveOuArma':return e.kind===0||e.kind===2&&armorType(e)==='Leve'
     case 'proteção':return e.kind===2
     case 'acessório':return e.kind===3&&(!e.fields?.Tag||e.fields.Tag==='Acessórios')
@@ -106,7 +113,8 @@ export function eligible(e:Entry,m:Mod){
   return false
 }
 const byName=new Map(modifications.map(m=>[norm(m.name),m]))
-export const lookupMod=(name:string)=>byName.get(norm(name))
+export const lookupMod=(name:string)=>byName.get(norm(name))??bookMods.find(m=>m.key?.split(' ')[0]===name.split(' ')[0])
+export const modTitle=(key:string)=>lookupMod(key)?.name??key.replace(/^@[^ ]+ /,'')
 export function itemCategory(e:Entry){
   const known=(e.extras??[]).map(lookupMod).filter(Boolean)
   return e.category+known.length+Number(known.some(m=>m?.element))

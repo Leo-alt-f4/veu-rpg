@@ -1,6 +1,6 @@
 import {isUnion,unionPowers,unionRituals} from '../../shared/books/unions.ts'
 import {improvements,itemControls} from './improvements.ts'
-import {ammoType,armorType,automatic,itemCategory,lookupMod,modesFor,norm,spaces} from '../../shared/rules/modifications.ts'
+import {ammoType,armorType,automatic,itemCategory,modTitle,lookupMod,modesFor,norm,spaces} from '../../shared/rules/modifications.ts'
 import {availableElements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,ritualDT,kinds,categories,ranks,type Entry} from '../../shared/agents/records.ts'
 import {trailEffects} from '../../shared/rules/trail-effects.ts'
 import {abilityFields,abilityKinds} from './ability-fields.ts'
@@ -111,9 +111,9 @@ export function facts(e:Details,attack=false){
   const props=Object.entries(e.fields??{}).filter(([,v])=>v).map(([k,v])=>'<div><span>'+clean(k.replace(/\*$/,''))+':</span> '+clean(v)+'</div>')
   if(!attack)for(const name of e.extras??[]){
     const m=lookupMod(name)
-    if(m)props.push('<p><span>'+m.name+(m.element?' · '+m.element:'')+'</span> '+m.help+'</p>')
+    if(m)props.push('<p><span>'+clean(m.name)+(m.element?' · '+clean(m.element):'')+'</span> '+clean(m.help)+'</p>')
   }
-  if(e.extras?.length)props.push('<div><span>'+(attack?'Dano extra':'Melhorias')+':</span> '+e.extras.map(clean).join(' · ')+'</div>')
+  if(e.extras?.length)props.push('<div><span>'+(attack?'Dano extra':'Melhorias')+':</span> '+e.extras.map(s=>clean(attack?s:modTitle(s))).join(' · ')+'</div>')
   return (e.image?'<img class="entryImage" alt="" src="'+clean(e.image)+'">':'')+props.join('')
 }
 export function attackInfo(t:Attack){
