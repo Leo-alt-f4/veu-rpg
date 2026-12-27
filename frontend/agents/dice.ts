@@ -18,10 +18,21 @@ export function expression(s:string){
     report(s+' = '+result.total+'\n'+result.detail)
   }catch(e){toast(String(e))}
 }
+// A silhueta do botão é independente das faces usadas na rolagem.
+export function dieShape(sides:number){
+  if(sides===4)return 'polygon(50% 2%,100% 92%,0% 92%)'
+  if(sides===6)return 'polygon(6% 6%,94% 6%,94% 94%,6% 94%)'
+  const vertices=sides-2
+  const points=Array.from({length:vertices},(_,i)=>{
+    const angle=(2*i+(vertices%4===0?1:0))*Math.PI/vertices
+    return (50+49*Math.sin(angle)).toFixed(3)+'% '+(50-49*Math.cos(angle)).toFixed(3)+'%'
+  })
+  return 'polygon('+points.join(',')+')'
+}
 export function dicePanel(){
   const modal=popup('Dados',`<div class="diceDesk">
     <div class="diceResult" aria-live="polite"><span>Total</span><strong>—</strong><output>Escolha os dados ou digite uma fórmula.</output></div>
-    <div class="diceSet">${[4,6,8,10,12,20,100].map(n=>`<button data-sides="${n}" aria-label="Adicionar d${n}"><b>d${n}</b></button>`).join('')}</div>
+    <div class="diceSet">${[4,6,8,10,12,20,100].map(n=>`<button data-sides="${n}" style="clip-path:${dieShape(n)}" aria-label="Adicionar d${n}"><b>d${n}</b></button>`).join('')}</div>
     <form><label>Fórmula<input name="formula" placeholder="2d6+1d4" maxlength="240" autocomplete="off"></label>
     <label>Modificador ±<input name="modifier" type="number" min="-9999" max="9999" value="0"></label>
     <button class="primary">Rolar</button><button type="reset">Limpar</button></form>
