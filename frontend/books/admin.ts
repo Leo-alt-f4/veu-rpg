@@ -59,9 +59,10 @@ export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTML
   modal?.addEventListener('close',()=>window.dispatchEvent(new Event('books-refresh')),{once:true})
   const root=pageRoot??modal!.querySelector<HTMLElement>('.editorBooks')!
   root.classList.add('editorBooks')
-  let book:number|string=owner?'':0,kind=0,query=''
+  let book:number|string=0,kind=0,query=''
   const sources=()=>books.filter(r=>r.kind===6&&!!r.owner)
-  const author=()=>sources().find(s=>s.id===book)?.owner??owner
+  const official=()=>typeof book==='number'
+  const author=()=>official()?null:sources().find(s=>s.id===book)?.owner??owner
   const inScope=()=>books.filter(r=>r.owner===author()&&r.data.book===book)
   const error=(e:any)=>{root.querySelector('output')!.textContent=e?.message||String(e)}
   async function save(row?:BookRow,data?:any){
@@ -78,15 +79,16 @@ export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTML
   function draw(){
     if(pageRoot)window.scrollTo(0,0)
     const sourcesList=sources()
-    if(owner&&!sourcesList.some(s=>s.id===book))book=sourcesList[0]?.id??''
-    const tabs=owner?sourcesList.map(s=>s.data.name):bookNames.slice(0,2)
-    const selected=owner?sourcesList.findIndex(s=>s.id===book):Number(book)
-    const own=owner===author(),write=own||permissions[book]===true
+    const ids:(number|string)[]=[0,1,...(owner?sourcesList.map(s=>s.id):[])]
+    if(!ids.includes(book))book=0
+    const tabs=[...bookNames.slice(0,2),...(owner?sourcesList.map(s=>s.data.name):[])]
+    const selected=ids.indexOf(book)
+    const own=owner===author(),write=own||(!official()&&permissions[book]===true)
     const bar=(arr:string[],sel:number,key:string)=>'<div class="bookTabs">'+arr.map((n,i)=>'<button data-'+key+'="'+i+'" class="'+(i===sel?'primary':'')+'">'+clean(n)+'</button>').join('')+'</div>'
-    root.innerHTML='<p>'+(owner?'Livros pessoais e recebidos. Compartilhe apenas os livros que você criou.':'Livros compartilhados com todos os jogadores.')+'</p>'+
-      bar(tabs,selected,'source')+(owner?'<div class="row"><button id="newBook">+ Novo livro</button>'+(selected>=0?own?'<button id="renameBook">Editar livro</button><button id="shareBook">Compartilhar</button>':'<span>'+(write?'Editor':'Somente leitura')+'</span><button id="leaveBook">Sair do livro</button>':'')+'</div>':'')+
+    root.innerHTML='<p>'+(owner?'Livros oficiais, pessoais e recebidos. Compartilhe apenas os livros que você criou.':'Livros compartilhados com todos os jogadores.')+'</p>'+
+      bar(tabs,selected,'source')+(owner?'<div class="row"><button id="newBook">+ Novo livro</button>'+(official()?'<span>Livro oficial · Somente leitura</span>':own?'<button id="renameBook">Editar livro</button><button id="shareBook">Compartilhar</button>':'<span>'+(write?'Editor':'Somente leitura')+'</span><button id="leaveBook">Sair do livro</button>')+'</div>':'')+
       (selected>=0?bar(types,kind,'kind')+'<div class="row"><input type="search" placeholder="Buscar" aria-label="Buscar no livro"><button class="primary" id="newEntry">+ Adicionar '+single[kind]+'</button></div><div id="resultsBooks"></div>':'<p>Crie um livro para começar.</p>')+'<output role="alert"></output>'
-    root.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((b,i)=>b.onclick=()=>{book=owner?sourcesList[i].id:i;query='';draw()})
+    root.querySelectorAll<HTMLButtonElement>('[data-source]').forEach((b,i)=>b.onclick=()=>{book=ids[i];query='';draw()})
     root.querySelectorAll<HTMLButtonElement>('[data-kind]').forEach((b,i)=>b.onclick=()=>{kind=i;query='';draw()})
     if(!owner){
       const download=document.createElement('button')
@@ -104,10 +106,10 @@ export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTML
     if(owner)root.querySelector<HTMLButtonElement>('#newBook')!.onclick=()=>edit(6)
     if(selected<0)return
     if(owner&&own){
-      root.querySelector<HTMLButtonElement>('#renameBook')!.onclick=()=>edit(6,sourcesList[selected])
+      root.querySelector<HTMLButtonElement>('#renameBook')!.onclick=()=>edit(6,sourcesList.find(s=>s.id===book))
       root.querySelector<HTMLButtonElement>('#shareBook')!.onclick=()=>sharing(root,String(book),draw)
     }
-    if(!own)root.querySelector<HTMLButtonElement>('#leaveBook')!.onclick=async()=>{
+    if(!official()&&!own)root.querySelector<HTMLButtonElement>('#leaveBook')!.onclick=async()=>{
       if(!confirm('Sair do livro? Para voltar, você precisará de um link ativo.'))return
       try{await shareBook('leave',String(book));await loadBooks();draw()}catch(e){error(e)}
     }
@@ -267,7 +269,7 @@ export function adminPanel(owner:string|null=null,source?:BookRow,pageRoot?:HTML
       form.querySelector('#remove')?.remove()
       form.querySelector('h3')!.textContent='Editar no livro · Atualiza todas as fichas vinculadas'
     }
-    if(page!==6&&owner&&author()!==owner&&!permissions[book]){
+    if(page!==6&&owner&&author()!==owner&&(official()||!permissions[book])){
       form.querySelectorAll('input,select,textarea').forEach(el=>el.setAttribute('disabled',''))
       form.querySelectorAll<HTMLElement>('.richArea').forEach(el=>el.contentEditable='false')
       form.querySelectorAll('.richTools,.bookFields button').forEach(el=>el.remove())
