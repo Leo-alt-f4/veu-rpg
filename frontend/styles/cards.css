@@ -190,3 +190,71 @@ body>header nav button.active,body>header nav button:hover{color:#d1bdff;border-
 #workspace .editorBooks #resultsBooks button:hover{background:#272644;border-color:#ab90fa}
 #workspace .editorBooks #resultsBooks small{color:#9ddedc}
 #workspace .editorBooks #resultsBooks b{min-width:0;overflow-wrap:anywhere}
+
+main .agentTitle{flex-wrap:wrap;margin:0 0 24px;gap:16px}
+main .agentTitle h1{display:flex;align-items:center;gap:14px;font-size:32px;line-height:1.2;padding-left:14px}
+#count{background:#342955;color:#ddcbff;border-radius:24px;font-size:15px;padding:5px 12px}
+.agentTitle .agentActions{margin:0;gap:8px}
+.agentTitle .agentActions button,#filters :is(button,select,input){border:1px solid #444360;background:#191a30;color:#ebeaf8;border-radius:9px;height:42px;font-size:14px}
+.agentTitle .agentActions button{padding:0 16px}
+.agentTitle .agentActions button.primary{background:#7045cb;border-color:#966df0}
+main #filters{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:0 0 24px}
+#filters .search{flex:1 1 300px;margin:0;min-width:0}
+#filters .search input{padding-left:40px;width:100%}
+#filters .search svg{left:12px;width:18px;color:#afaecf}
+#filters .switch{padding:0;gap:4px;background:none;border:0}
+#filters button{width:42px;padding:0;justify-content:center}
+#filters button.active,#filters button:hover{background:#382963;border-color:#916dd6;color:#e6daff}
+#filters [data-action=favorites].active{color:#ffdc86;background:#493722;border-color:#a78043}
+main .roster{gap:18px;margin:0}
+main .roster article,main .roster.list article{
+  display:flex;flex-direction:column;align-items:stretch;gap:20px;height:auto;padding:20px;
+  background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--tone) 13%,transparent),transparent 76%),#191b31;
+  border:1px solid #393b58;border-radius:16px;transition:border-color .18s
+}
+main .roster article[data-role=Combatente]{--tone:#ff958a}
+main .roster article[data-role=Especialista]{--tone:#64dfd0}
+main .roster article[data-role=Sobrevivente]{--tone:#ffcd78}
+main .roster article:hover{border-color:var(--tone)}
+.roster article>div{padding:0;flex:none}
+.roster .identity,.agentStats,.agentFoot{display:flex;align-items:center;gap:14px}
+.roster article .identity{padding-right:25px}
+.identity>div{min-width:0}
+.agentPortrait{display:grid;place-items:center;flex:none;width:62px;height:62px;border-radius:50%;overflow:hidden;border:1px solid var(--tone);background:color-mix(in srgb,var(--tone) 13%,#101226);color:var(--tone);font:bold 21px Georgia;letter-spacing:1px}
+.agentPortrait img{width:100%;height:100%;object-fit:cover;min-height:0}
+.identity b{color:var(--tone);text-transform:uppercase;font-weight:700;letter-spacing:.1em;font-size:11px}
+.identity h2{margin:3px 0;font-size:20px;font-weight:650}
+.identity h2 span{color:#ffcf64}
+.roster article small{margin:0;color:#b9b9d4;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:12px}
+.roster article [data-action=more]{right:10px;top:10px;width:34px;height:32px;color:#bbbcd4;letter-spacing:2px}
+.roster article [data-action=more]:hover{background:#ffffff12;color:white}
+.agentStats{padding:13px!important;background:#101326;border-radius:10px;align-items:start;gap:0}
+.agentStats>div{flex:1;color:#afb2d0;font-size:12px}
+.agentStats>div+div{padding-left:12px;border-left:1px solid #34364d}
+.agentStats>div:last-child{flex:1.65}
+.agentStats b{display:block;color:white;font-size:16px;font-weight:600;margin-top:3px}
+.agentStats i{display:block;margin-top:5px;height:4px;border-radius:8px;background:linear-gradient(to right,#fc818e var(--hp),#37384c var(--hp))}
+.agentFoot{justify-content:space-between}
+.roster article .primary{position:static;flex:none;height:35px;border-radius:8px;padding:0 12px;font-size:13px;background:#392d61;border:1px solid #70549c;color:#eee6ff}
+.roster article .primary:hover,.agentTitle .agentActions button.primary:hover{background:#804ddc}
+.emptyRoster{grid-column:1/-1;text-align:center;padding:40px 12px;color:#bfc1de}
+@media(min-width:860px){
+  main .roster.list article{flex-direction:row;align-items:center;padding:14px 52px 14px 18px}
+  .roster.list article .identity{flex:1;padding:0}
+  .roster.list article .agentStats{width:33%}
+  .roster.list .agentFoot small{display:none}
+  .roster.list article [data-action=more]{top:calc(50% - 16px)}
+}
+@media(max-width:859px){
+  main .roster.list article{padding:12px 14px;gap:10px}
+  .roster.list .agentPortrait{width:42px;height:42px;font-size:16px}
+  .roster.list .identity h2{font-size:17px}
+  .roster.list .agentStats{padding:8px!important}
+  .roster.list .agentStats b{font-size:14px;display:inline;margin-left:5px}
+}
+@media(max-width:710px){
+  main .roster{grid-template-columns:1fr}
+  #filters .search{flex-basis:100%}
+  #filters select{flex:1;min-width:0}
+  .agentTitle .agentActions button{padding:0 10px}
+}

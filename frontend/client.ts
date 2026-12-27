@@ -92,10 +92,12 @@ async function refresh(){
   render()
 }
 $('nav').innerHTML=`<strong>${icon('eye')}VÉU</strong>${btn('home','Agentes','user','active')}${btn('customLibrary','Personalizados')}${btn('dice','Dados','dice')}<span></span>${btn('backup','Backup','backup')}${btn('logout','Sair')}`
-$('main').innerHTML=`<div class="agentActions">${btn('import','Importar')}${btn('new','Novo Agente','','primary')}</div>
-<div class="agentTitle"><h1>Agentes: <span id="count"></span></h1>${btn('filters','Filtros')}</div>
-<div id="filters" class="row" hidden><select id="role" aria-label="Filtrar classe"><option value="">Todas as classes</option>${options(classes)}</select>${btn('favorites','Favoritos','star','square')}<div class="switch">${btn('grid','Grade','grid','square active')}${btn('list','Lista','list','square')}</div></div>
-<label class="search">${icon('search')}<input type="search" id="search" placeholder="Buscar" aria-label="Buscar agente"></label><section></section>`
+$('main').innerHTML=`<div class="agentTitle"><h1>Agentes <span id="count" aria-live="polite"></span></h1>
+<div class="agentActions">${btn('import','Importar','upload')}${btn('new','+ Novo agente','','primary')}</div></div>
+<div id="filters" class="row">
+<label class="search">${icon('search')}<input type="search" id="search" placeholder="Buscar agente, origem ou trilha" aria-label="Buscar agente"></label>
+<select id="role" aria-label="Filtrar classe"><option value="">Todas as classes</option>${options(classes)}</select>${btn('favorites','Favoritos','star','square')}<div class="switch">${btn('grid','Grade','grid','square active')}${btn('list','Lista','list','square')}</div></div>
+<section class="roster"></section>`
 $('#search').oninput=render
 $('#role').onchange=render
 function render(){
@@ -106,10 +108,17 @@ function render(){
   $('#count').textContent=list.length===agents.length?String(list.length):list.length+'/'+agents.length
   $('section').innerHTML=list.map(a=>{
     const date=a.registered?'Registrado em '+new Date(a.registered).toLocaleDateString('pt-BR',{dateStyle:'short'}):'Registro sem data'
-    return `<article data-id="${a.id}">${a.portrait?`<img alt="" src="${a.portrait}">`:''}
-      <div><h2 title="${esc(a.name)}">${a.favorite?'★ ':''}${esc(a.name)}</h2><b>${a.role}</b><small>${date}</small></div>
-      <button type="button" data-action="more" title="Opções" aria-label="Opções">⚙</button>${btn('edit','Acessar Ficha','','primary')}</article>`
-  }).join('')||'<p>Nenhum agente encontrado.</p>'
+    const initials=a.name.trim().split(/\s+/).slice(0,2).map(s=>s.charAt(0)).join('').toUpperCase()
+    const hp=Math.max(0,Math.min(100,a.current[0]*100/Math.max(1,a.max[0])))
+    return `<article data-id="${a.id}" data-role="${esc(a.role)}">
+      <div class="identity"><span class="agentPortrait" aria-hidden="true">${a.portrait?`<img alt="" src="${a.portrait}">`:esc(initials)}</span>
+      <div><b>${esc(a.role)}</b><h2 title="${esc(a.name)}">${a.favorite?'<span>★</span> ':''}${esc(a.name)}</h2>
+      <small>${esc([a.origin,a.path].filter(Boolean).join(' · ')||date)}</small></div></div>
+      <div class="agentStats"><div>Nível <b>${a.level}</b></div><div>NEX <b>${a.nex}%</b></div>
+      <div>Vida <b>${a.current[0]} / ${a.max[0]}</b><i style="--hp:${hp}%"></i></div></div>
+      <div class="agentFoot"><small>${date}</small>${btn('edit','Abrir ficha →','','primary')}</div>
+      <button type="button" data-action="more" title="Opções" aria-label="Opções de ${esc(a.name)}">•••</button></article>`
+  }).join('')||'<p class="emptyRoster">'+(agents.length?'Nenhum agente encontrado. Revise a busca e os filtros.':'Crie um agente ou importe uma ficha para começar.')+'</p>'
 }
 function reset(){ $('#search').value=$('#role').value='';$('[data-action=favorites]').classList.remove('active');render() }
 const numberField=(key:string,n:number,max=9999,min=0)=>`<input type="number" required min="${min}" max="${max}" name="${key}" value="${n}">`
@@ -549,7 +558,6 @@ document.onclick=async e=>{
         }
         break
       case 'fav':await api('PUT',{...selected,favorite:!selected.favorite},selected.id);closeModal();await refresh();break
-      case 'filters':$('#filters').hidden=!$('#filters').hidden;break
       case 'favorites':button.classList.toggle('active');render();break
       case 'grid':case 'list':
         $('section').classList.toggle('list',id==='list')
