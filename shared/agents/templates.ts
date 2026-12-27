@@ -1,3 +1,4 @@
+import {isUnionEntry} from '../books/unions.ts'
 import {origins,roles} from './creation.ts'
 import {catalogs,recordDescription as description} from '../books/catalog.ts'
 import {base,prepare,recalculate} from '../rules/progression.ts'
@@ -17,8 +18,9 @@ export function templateKey(e:Entry,page:number){
   return JSON.stringify([nameKey(e.name),normalize(e.description),page===2?[e.kind,e.category,e.spaces]:null,
     e.critical,e.rolls,fields,e.extras??[],e.image??''])
 }
+
 export function fromCatalog(e:Entry,page:number){
-  if(e.autoPath||e.bookEntry)return true
+  if(e.autoPath||e.bookEntry||isUnionEntry(e,page))return true
   const name=nameKey(e.name)
   if(page===0&&!e.description.trim()&&!e.image&&!Object.keys(e.fields??{}).length&&isStarter(name))return true
   return catalogs[page].some(c=>{
@@ -52,6 +54,8 @@ function asTemplate(item:Entry){
   template.templateId??=crypto.randomUUID()
   template.equipped=false
   delete template.activeEffect
+  delete template.modes
+  delete template.recentDamage
   return template
 }
 export function updateTemplate(lists:Entry[][],page:number,original:Entry,edited:Entry){
@@ -94,7 +98,7 @@ export function applyTemplates(sheet:Sheet,lists:Entry[][]){
       const template=e.templateId&&models.get(e.templateId)
       if(!template||templateKey(template,page)===templateKey(e,page)&&template.name===e.name&&template.description===e.description)return
       if(!changed)prepare(sheet)
-      entries[index]={...structuredClone(template),quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect}
+      entries[index]={...structuredClone(template),quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect,modes:e.modes,recentDamage:e.recentDamage}
       changed=true
     })
   })

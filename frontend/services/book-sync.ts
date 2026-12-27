@@ -24,7 +24,15 @@ export function syncBooks(sheets:Sheet[]){
         if(!source||e.bookEntry&&(e.bookRevision??0)>=source.bookRevision!)return
         if(!previous){previous=base(sheet);prepare(sheet)}
         list[i]={...structuredClone(source),description:recordDescription(source,page)??'',
-          autoPath:e.autoPath,quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect}
+          autoPath:e.autoPath,quantity:e.quantity,equipped:e.equipped,activeEffect:e.activeEffect,modes:e.modes,recentDamage:e.recentDamage}
+        if(page===2&&e.kind===source.kind&&e.extras?.length){
+          const updated=list[i]
+          updated.extras=e.extras
+          const params=['Antielemento','Proteção Elemental','Conjuração','Ritualística','Instrumental','Função Adicional','Perícia vinculada','Calibre','Munição','Disparo','Proteção','Tipo','Alcance']
+          for(const key of params)if(e.fields?.[key]&&!updated.fields?.[key]){
+            (updated.fields??={})[key]=e.fields[key]
+          }
+        }
         changed=true
       })
     })

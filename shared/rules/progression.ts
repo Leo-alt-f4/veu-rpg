@@ -1,6 +1,7 @@
 import {skills,baseRole,examples,type Sheet,type Attack} from '../agents/model.ts'
 
 import {trailEffects} from './trail-effects.ts'
+import {ammoFor,ammoType,armorType,automatic,enabled,hasMod as mods,weaponRange,weaponType} from './modifications.ts'
 import {entry,powerRank,protection,type Entry} from '../agents/records.ts'
 
 const conditional=new Map<string,[string,string[],number]>([
@@ -38,7 +39,6 @@ export const linkedGear=['Vestimenta','Utensílio','Celular','Notebook','Chave d
 export const adjustmentSuffixes=['',' 2',' 3',' 4']
 export const conditionLabel=(e:Entry)=>conditional.get(e.name)?.[0]
 const normalized=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
-const mods=(e:Entry,name:string)=>e.extras?.some(m=>normalized(m.trim())===name)
 export type CombatAttack=Attack&{weapon?:Entry,secondary?:string,maximumCritical?:boolean,trailDamage?:number}
 
 export function testRoll(count:number,bonus:number,random=Math.random){
@@ -82,21 +82,37 @@ export function damageRoll(main:string,extras:string[],bonus:number,multiplier:n
 }
 
 // Os ataques de inventário são uma projeção da ficha, nunca entram no backup como ataques manuais.
+export function attackExtras(t:CombatAttack,critical:boolean){
+  const extras=[...t.extras??[]]
+  if(t.weapon&&mods(t.weapon,'Lancinante'))extras.push((critical?criticalRange(t.critical).multiplier:1)+'d8')
+  return extras
+}
 export function combatAttacks(a:Sheet):CombatAttack[]{
   const trail=trailEffects(a)
   const result:CombatAttack[]=[...a.attacks]
   for(const weapon of a.records.lists[2]){
     if(!weapon.equipped||weapon.kind!==0)continue
     const {name,description,fields,critical,image}=weapon
-    const type=fields?.Tipo||description.split(' - ')[1]||'Corpo a Corpo'
-    const melee=type==='Corpo a Corpo'
-    const strength=melee||type==='Arma de Arremesso'||name==='Arco Composto'
+    const type=weaponType(weapon)
+    const thrown=mods(weapon,'Empuxo')&&enabled(weapon,'Empuxo')
+    const melee=type==='Corpo a Corpo'&&!thrown
+    const strength=melee||thrown||type==='Arma de Arremesso'||name==='Arco Composto'
+    const ammo=ammoFor(weapon,a.records.lists[2])
+    const extra=fields?.['Dano extra']?.split(',').map(s=>s.trim()).filter(Boolean)??[]
+    if(ammo&&mods(ammo,'Explosiva'))extra.push('2d6')
+    if(mods(weapon,'Erosiva'))extra.push('1d8')
+    if(mods(weapon,'Antielemento')&&enabled(weapon,'Antielemento'))extra.push('4d8')
+    const energy=mods(weapon,'Energética')&&enabled(weapon,'Energética')
     const secondary=fields?.['Dano secundário']||description.match(/Dano alternativo: ([^ ·\n]+)/)?.[1]
     const crit=criticalRange(critical)
-    const margin=Math.max(1,crit.margin-(mods(weapon,'perigosa')||mods(weapon,'mira laser')?2:0))
+    const threat=(21-crit.margin)*(mods(weapon,'Predadora')?2:1)
+    const margin=Math.max(1,21-threat-(mods(weapon,'perigosa')||mods(weapon,'mira laser')?2:0))
     result.push({weapon,name,description,image,damage:weapon.rolls[0],secondary,
-      critical:margin+'/x'+crit.multiplier,extras:fields?.['Dano extra']?.split(',').map(s=>s.trim()).filter(Boolean),
+      critical:margin+'/x'+(crit.multiplier+Number(!!ammo&&mods(ammo,'Dum Dum'))),extras:extra.length?extra:undefined,
       fields:{...fields,'Perícia':melee?'Luta':'Pontaria','Atributo Dano':strength?'Força':'Nenhum',
+        Alcance:weaponRange(weapon),Munição:ammo?[ammo.name,...ammo.extras??[]].join(' · '):ammoType(weapon),
+        ...(mods(weapon,'Calibre Grosso')&&!ammo?{Aviso:'Equipe munição de calibre grosso'}:{}),
+        ...(energy?{'Tipo de Dano':'Energia · ignora RD'}:{}),
         'Melhorias':weapon.extras?.join(', ')||''}})
   }
   if(trail.third&&trail.element==='Sangue'){
@@ -152,10 +168,32 @@ export function gearEffects(a:Sheet){
   const adjustable=trail.adjustments
   const weaponBonuses=new Map<Entry,{Ataque:number,Dano:number}>()
   let manualSkill=-1
+  const modified=(name:string)=>worn.some(e=>mods(e,name))
+  const using=(name:string)=>worn.some(e=>mods(e,name)&&enabled(e,name))
+  const sadistic=Math.max(0,...worn.filter(e=>mods(e,'Sádica')).map(e=>Math.floor((e.recentDamage??0)/10)))
+  const add=(key:string,n:number)=>adjustable.set(key,(adjustable.get(key)??0)+n)
+  if(modified('Repulsora'))add('Defesa',2+(using('Repulsora')?5:0))
+  if(modified('Defesa'))add('Defesa',5)
+  if(modified('Cinética'))add('Defesa',2)
+  if(modified('Letárgica'))add('Defesa',2)
+  if(modified('Lépida')){apply('Atletismo',10);add('Deslocamento',3)}
+  if(modified('Sombria'))apply('Furtividade',5)
+  if(worn.some(e=>enabled(e,'Ocultar')&&(mods(e,'Discreto')||mods(e,'Discreta'))))apply('Crime',5)
+  if(modified('Escudo Mental'))rd('Mental',10)
+  for(const [name,type] of [['Profética','Conhecimento'],['Voltaica','Energia'],['Repulsiva','Morte'],['Regenerativa','Sangue']])
+    if(modified(name))rd(type,10)
+  if(modified('Vibrante'))notes.push('Ataque Extra'+(a.records.lists[0].some(p=>p.name==='Ataque Extra')?' · −1 PE':' · concedido por Vibrante'))
+  for(const i of [9,22,27])trail.tests[i]+=5*(Number(using('Abascanta'))+Number(using('Antibombas')))
   for(const e of worn){
+    const f=e.fields??{}
+    if(mods(e,'Proteção Elemental')&&f['Proteção Elemental'])rd(f['Proteção Elemental'],10)
+    if(mods(e,'Função Adicional')&&f['Função Adicional'])apply(f['Função Adicional'],mods(e,'Aprimorado (função adicional)')?5:2)
+    if(mods(e,'Instrumental'))notes.push('Kit de '+f.Instrumental)
+    if(mods(e,'Conjuração')&&f.Conjuração)notes.push(f.Conjuração+(a.records.lists[1].some(r=>r.name===f.Conjuração)?' · −1 PE':' · disponível por Conjuração'))
     if(e.kind===2){
-      const isShield=e.name==='Escudo'
-      const isHeavy=e.name==='Proteção pesada'
+      const isShield=armorType(e)==='Escudo'
+      const isHeavy=armorType(e)==='Pesada'
+      if(mods(e,'Cinética'))rd('Geral',isHeavy?5:2)
       const points=value(e.fields?.['Defesa*']??protection(e))+(mods(e,'reforcada')?2:0)
       if(isShield)shield=Math.max(shield,points)
       else armor=Math.max(armor,points)
@@ -220,8 +258,9 @@ export function gearEffects(a:Sheet){
   const digging=active('Pá')||active('Pé de cabra')
   const penalty=(heavy?5:0)+(over?5:0)
   const bonuses=skills.map((_,i)=>positive[i]+negative[i]+trail.bonuses[i]+trail.tests[i]+(manualSkill===i&&!a.skills[i].training?5:0)
-    +attribute(a.skills[i].attr)-([0,6,10].includes(i)?penalty:0))
+    +attribute(a.skills[i].attr)-([0,6].includes(i)||i===10&&!modified('Sombria')?penalty:0))
   const dice=(attr:number,name='')=>(trail.dice[skills.indexOf(name)]??0)+(untrained&&attr<2?-2:0)
+    +(name==='Furtividade'&&using('Silenciador')?2:0)
     -(has('Retalho Tenebroso')&&['Diplomacia','Enganação','Intimidação'].includes(name)?2:0)
     +(active('Espelho Refletor')&&name==='Percepção'?1:0)
     -(active('Óculos de Visão Noturna')&&['Fortitude','Reflexos','Vontade'].includes(name)?1:0)
@@ -229,13 +268,16 @@ export function gearEffects(a:Sheet){
     const unarmed=/desarmad|^soco$|^chute$/i.test(name)
     const unsupported=weapon&&!weapon.activeEffect
     const local=weapon&&weaponBonuses.get(weapon)
+    const burst=weapon&&automatic(weapon)&&enabled(weapon,'Rajada')
+    const more=weapon?Number(!!mods(weapon,'Calibre Grosso'))+Number(!!burst)+Number(mods(weapon,'Empuxo')&&enabled(weapon,'Empuxo')):0
     return {
-      dice:unsupported&&weapon.name==='Pistola Pesada'?-1:0,
+      dice:(unsupported&&weapon.name==='Pistola Pesada'?-1:0)-(burst&&!mods(weapon!,'Compensador')?1:0),
       bonus:mod('Ataque')+(local?.Ataque??0)+(unsupported&&weapon.name==='Metralhadora'?-5:weapon?.name==='Arcabuz dos Moretti'?2:0)
-        +(weapon&&mods(weapon,'certeira')?2:0),
-      damageBonus:mod('Dano')+(local?.Dano??0)+(unarmed&&has('Soqueira')?1:0)+(weapon&&mods(weapon,'cruel')?2:0),
-      damage:unarmed&&has('Punhos Enraivecidos')?'1d8':weapon&&mods(weapon,'calibre grosso')
-        ?damage.replace(/^(\d*)d/i,(_,n)=>String(Number(n||1)+1)+'d'):damage
+        +sadistic+(weapon&&(mods(weapon,'Certeira')||mods(weapon,'Alongada'))?2:0)
+        +(weapon&&mods(weapon,'Energética')&&enabled(weapon,'Energética')?5:0),
+      damageBonus:sadistic+mod('Dano')+(local?.Dano??0)+(unarmed&&has('Soqueira')?1:0)+(weapon&&mods(weapon,'cruel')?2:0),
+      damage:unarmed&&has('Punhos Enraivecidos')?'1d8':more
+        ?damage.replace(/^(\d*)d/i,(_,n)=>String(Number(n||1)+more)+'d'):damage
     }
   }
   const protectionBonus=trail.defense+armor+shield+mod('Defesa')+(active('Cão Adestrado')?2:0)

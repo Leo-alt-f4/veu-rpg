@@ -2,7 +2,8 @@ import {trailOptions} from './agents/trail-options.ts'
 import type {Records} from '../shared/agents/records.ts'
 import {syncTrail,trailsFor} from '../shared/rules/trails.ts'
 import {autosave} from './services/autosave.ts'
-import {testRoll,criticalRange,damageRoll} from '../shared/rules/progression.ts'
+import {hasMod} from '../shared/rules/modifications.ts'
+import {attackExtras,rollSum,testRoll,criticalRange,damageRoll} from '../shared/rules/progression.ts'
 import {dicePanel,roll,expression,report} from './agents/dice.ts'
 import {toast,esc} from './ui/feedback.ts'
 import {customLibrary,readLibrary,saveLibrary,connectLibrary,replaceLibrary} from './agents/panels.ts'
@@ -12,7 +13,7 @@ import {wizard,wheel} from './agents/wizard.ts'
 import {mountJournal} from './agents/journal.ts'
 import {hiddenRoles,classes,blank,attributes,resources,notes,skills,valid,type Agent,type Sheet} from '../shared/agents/model.ts'
 import {readCris} from './agents/import.ts'
-import {entry,elements,records,validRecords} from '../shared/agents/records.ts'
+import {entry,availableElements,unions,records,validRecords} from '../shared/agents/records.ts'
 import {attackInfo,editRecord,popup,mountPanels} from './agents/panels.ts'
 import {icon} from './ui/art.ts'
 const $=<T extends HTMLElement=HTMLInputElement>(s:string)=>document.querySelector<T>(s)!
@@ -133,7 +134,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
   ${btn('modify','Editar atributos','pencil','square')}${wheel(a.stats)}
   <div class="ruleOptions"><button type="button" class="edition" aria-haspopup="dialog">Regras Extras</button>
   <label>Afinidade<select name="records.affinity" aria-label="Afinidade">
-    <option value="">Mundano</option>${options([...elements],a.records.affinity)}</select></label></div>
+    <option value="">Mundano</option>${options(availableElements(a.records),a.records.affinity)}</select></label></div>
   <div class="metrics"><label>Nível<select aria-label="Nível" name="level">${options(Array.from({length:21},(_,i)=>i),a.level)}</select></label>
   <label>NEX<div>${numberField('nex',a.nex,100)}%</div></label>
   <label><span id="turnLabel">PE / turno</span>${numberField('turn',a.turn)}</label>
@@ -241,7 +242,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     const modal=popup('Regras Extras','')
     modal.classList.add('ruleModal')
     const body=modal.querySelector<HTMLElement>('.modalBody')!
-    const toggle=(key:'separate'|'noSanity'|'trueAffinity',title:string,help:string)=>{
+    const toggle=(key:'separate'|'noSanity'|'trueAffinity'|'newElements',title:string,help:string)=>{
       const row=document.createElement('div')
       row.innerHTML=`<b>${title}</b><p>${help}</p><div class="segments" role="group" aria-label="${title}"><button>Desligado</button><button>Ligado</button></div>`
       body.append(row)
@@ -252,7 +253,11 @@ function editor(source:Sheet,agent?:Agent,partial=false){
         if(Boolean(rules[key])===Boolean(i))return
         const previous=base(a)
         rules[key]=Boolean(i)
-        if(key==='trueAffinity')recalculate(a,false,previous)
+        if(key==='newElements'){
+          if(!i&&a.records.affinity&&Object.hasOwn(unions,a.records.affinity))a.records.affinity=''
+          form.querySelector<HTMLSelectElement>('[name="records.affinity"]')!.innerHTML='<option value="">Mundano</option>'+options(availableElements(a.records),a.records.affinity)
+        }
+        if(key==='trueAffinity'||key==='newElements')recalculate(a,false,previous)
         if(key==='separate'){
           if(!rules.separate)rules.independent=a.level
           else a.level=rules.independent??a.level
@@ -266,6 +271,7 @@ function editor(source:Sheet,agent?:Agent,partial=false){
     }
     toggle('separate','NEX & Experiência','Ligado, permite ajustar Nível e NEX separadamente. Desligado, o NEX define o nível.')
     toggle('noSanity','Jogando sem Sanidade','Substitui as barras de Sanidade e Esforço pela barra de Determinação.')
+    toggle('newElements','Novos Elementos',Object.entries(unions).map(([name,pair])=>pair+' → '+name).join(' · '))
     toggle('trueAffinity','Afinidade Verdadeira','Ativa a afinidade dos poderes do elemento escolhido desde a primeira aquisição. Vale também para poderes já adquiridos.')
   }
   updateView()
@@ -433,7 +439,7 @@ function updateAttackEffects(gear:ReturnType<typeof gearEffects>){
     const t=combat[i]
     const effects=gear.attack(t.name,t.damage,t.weapon??null)
     const bonus=effects.damageBonus+(t.trailDamage??0)+(t.weapon&&t.fields?.['Atributo Dano']==='Força'?gear.trail.stats[1]:0)
-    row.querySelector('span')!.textContent=effects.damage+(bonus?signed(bonus):'')
+    row.querySelector('span')!.textContent=effects.damage+(bonus?signed(bonus):'')+attackExtras(t,false).map(s=>' + '+s).join('')
     const mods=[effects.dice?signed(effects.dice)+'d20':'',effects.bonus?signed(effects.bonus):''].filter(Boolean)
     row.querySelector('small')!.textContent=[t.weapon?'Equipado · '+t.fields?.['Perícia']:'',mods.length?'Ataque '+mods.join(' '):''].filter(Boolean).join(' · ')
   })
@@ -616,8 +622,8 @@ document.onclick=async e=>{
           attack=' · Ataque '+hit.total+'\n['+hit.dice.join(', ')+'] · Natural '+hit.natural+' · Margem '+range.margin+' · Bônus '+modifier
         }
         const bonus=(t.trailDamage??0)+(g.trail.stats[attributes.indexOf(t.fields?.['Atributo Dano']??'')]??0)+damageBonus
-        const result=damageRoll(damage,t.extras??[],bonus,critical?range.multiplier:1,critical&&t.maximumCritical?()=>1-Number.EPSILON:Math.random)
-        report(t.name+attack+'\n'+(critical?'CRÍTICO ×'+range.multiplier+' · ':'')+(secondary?'Dano alternativo ':'Dano ')+result.total+'\n'+result.detail)
+        const result=damageRoll(damage,attackExtras(t,critical),bonus,critical?range.multiplier:1,critical&&t.maximumCritical?()=>1-Number.EPSILON:Math.random)
+        report(t.name+attack+'\n'+(critical?'CRÍTICO ×'+range.multiplier+' · ':'')+(secondary?'Dano alternativo ':'Dano ')+result.total+'\n'+result.detail+(critical&&t.weapon&&hasMod(t.weapon,'Sanguinária')?'\nSanguinária · alvo fraco · PV temporários '+rollSum('2d10').total:''))
         break
       }
     }

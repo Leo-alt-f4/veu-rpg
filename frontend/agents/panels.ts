@@ -1,4 +1,7 @@
-import {elements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,ritualDT,kinds,categories,ranks,type Entry} from '../../shared/agents/records.ts'
+import {isUnion,unionPowers,unionRituals} from '../../shared/books/unions.ts'
+import {improvements,itemControls} from './improvements.ts'
+import {ammoType,armorType,automatic,itemCategory,lookupMod,modesFor,norm,spaces} from '../../shared/rules/modifications.ts'
+import {availableElements,powerStatus,addAbility,powerRank,elementOf,type Records,entry,ritualDT,kinds,categories,ranks,type Entry} from '../../shared/agents/records.ts'
 import {trailEffects} from '../../shared/rules/trail-effects.ts'
 import {abilityFields,abilityKinds} from './ability-fields.ts'
 import {bookNames} from '../../shared/agents/creation.ts'
@@ -45,7 +48,7 @@ function powerTag(e:Entry,data:Records,catalog=false){
 }
 function summary(e:Entry,page:number,data:Records){
   const line=page!==2?'':e.kind===0?`Dano: <span>${clean(e.rolls[0]||'—')}</span>　Crítico: <span>${clean(e.critical||'—')}</span>`:
-    `${(e.fields?.['Defesa*']||protection(e))?`Defesa: <span>${clean(e.fields?.['Defesa*']||protection(e))}</span>　`:""}Categoria: <span>${categories[e.category]}</span>　Espaços: <span>${e.spaces}</span>`
+    `${(e.fields?.['Defesa*']||protection(e))?`Defesa: <span>${clean(e.fields?.['Defesa*']||protection(e))}</span>　`:""}Categoria: <span>${(categories[itemCategory(e)]??itemCategory(e))}</span>　Espaços: <span>${spaces(e)}</span>`
   return `<div><b>${clean(e.name||'Sem nome')}${e.quantity>1?' × '+e.quantity:''}</b>${page===0?powerTag(e,data):''}${line?`<div>${line}</div>`:''}</div>`
 }
 function rolls(e:Entry,page:number){
@@ -88,7 +91,7 @@ function detailView(e:Entry,page:number,data:Records,inCatalog=false){
       const style=parts.shift()
       if(style)body=rest.join('\n\n')
       if(!inCatalog){
-        const fields=['Categoria: '+categories[e.category],...parts,'Espaços: '+e.spaces]
+        const fields=['Categoria: '+(categories[itemCategory(e)]??itemCategory(e)),...parts,'Espaços: '+spaces(e)]
         header=(style?'<div class="weaponStyle">'+clean(style)+'</div>':'')+fields.map(field).join('')
       }
     }
@@ -106,6 +109,10 @@ function detailView(e:Entry,page:number,data:Records,inCatalog=false){
 
 export function facts(e:Details,attack=false){
   const props=Object.entries(e.fields??{}).filter(([,v])=>v).map(([k,v])=>'<div><span>'+clean(k.replace(/\*$/,''))+':</span> '+clean(v)+'</div>')
+  if(!attack)for(const name of e.extras??[]){
+    const m=lookupMod(name)
+    if(m)props.push('<p><span>'+m.name+(m.element?' · '+m.element:'')+'</span> '+m.help+'</p>')
+  }
   if(e.extras?.length)props.push('<div><span>'+(attack?'Dano extra':'Melhorias')+':</span> '+e.extras.map(clean).join(' · ')+'</div>')
   return (e.image?'<img class="entryImage" alt="" src="'+clean(e.image)+'">':'')+props.join('')
 }
@@ -113,7 +120,8 @@ export function attackInfo(t:Attack){
   return '<div class="recordDetails">'+facts(t,true)+'<p>'+rich(t.description??'')+'</p></div>'
 }
 
-export function editRecord(page:number,kind:number,original:Entry|undefined,commit:(e:Entry)=>string|Promise<string>){
+export function editRecord(page:number,kind:number,original:Entry|undefined,commit:(e:Entry)=>string|Promise<string>,data?:Records){
+  const elements=availableElements(data)
   const attack=page===-1,ritual=page===1,gear=page===2,weapon=gear&&kind===0
   const title=attack?'Novo Ataque':ritual?'Novo Ritual':gear?['Nova Arma','Nova Munição','Nova Proteção','Novo Item','Novo Item Amaldiçoado'][kind]:'Nova Habilidade'
   const item:Entry=original?structuredClone(original):entry(title,kind)
@@ -134,7 +142,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
         if(label==='Tipo')fields['Tipo de Dano']=value
         else if(label==='Alcance')fields.Alcance=value
         else if(label==='Dano alternativo')fields['Dano secundário']=value
-        else remaining.push(spec)
+        else if(label!=='Munição')remaining.push(spec)
       }
       body=[remaining.join(' · '),...rest].filter(Boolean).join('\n\n')
     }
@@ -166,7 +174,7 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   const range=select('Alcance',['-','Pessoal','Toque','Curto','Médio','Longo','Extremo','Ilimitado'],130,ritual?'Pessoal':'-')
   const types=['Balístico','Corte','Impacto','Perfuração','Fogo','Frio','Eletricidade','Químico','Mental',...elements,'Medo','Outro']
   const crit=item.critical.match(/^(?:(\d+)\s*\/?\s*)?(?:[x×](\d+))?$/i)
-  const extra=attack?'Dano extra':gear&&[0,2,3].includes(kind)?'Melhorias':''
+  const extra=attack?'Dano extra':''
   let html=line(field('Nome*',item.name,300),gear&&kind===4?element:'')
   if(page===0)html+='<div class="editLine abilityFields"></div>'
   if(weapon)html+=line(select('Proficiência',['Armas Simples','Armas Táticas','Armas Pesadas'],145),select('Tipo',['Corpo a Corpo','Arma de Disparo','Arma de Fogo'],150),select('Empunhadura',['Leve','Uma Mão','Duas Mãos']))
@@ -178,7 +186,15 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   if(weapon)html+=line(field('Dano extra','',220),'<small>Separe os danos com vírgula, por exemplo 1d6, 2d4+1.</small>')
   if(ritual)html+=line(element,select('Círculo',['1','2','3','4'],65),field('Execução','Padrão'),range)+line(field('Área'),field('Alvo'),field('Duração'))+line(field('Efeito'),field('Resistência'))+line(...['Dados','Dados Discente','Dados Verdadeiro'].map((k,i)=>field(k,item.rolls[i])))
   if(gear)html+=line(weapon?range:'',kind===2?field('Defesa*',protection(item).replace('+','')||'1',82,'number'):'',select('Categoria*',categories,90,categories[item.category]),field('Espaços*',String(item.spaces),80,'number'),field('Quantidade',String(item.quantity),96,'number'),kind===3?select('Tag',['Acessórios','Explosivos','Itens Operacionais','Itens Paranormais','Outro'],165):'')
-  if(gear&&linkedGear.includes(item.name))html+=line(select('Perícia vinculada',['Nenhuma',...skills.filter(s=>item.name==='Manual Operacional'||(s!=='Luta'&&s!=='Pontaria'))],200))
+  if(weapon||gear&&kind===1){
+    const types=['Balas curtas','Balas longas','Cartuchos','Flechas','Combustível','Foguete']
+    const ammo=types.find(t=>norm(t)===norm(weapon?ammoType(item):item.name))
+    html+=line(select('Munição',['Nenhuma',...types],155,ammo??'Nenhuma'),weapon?
+      select('Disparo',['Normal','Automático'],140,automatic({...item,extras:[]})?'Automático':'Normal'):select('Calibre',['Normal','Grosso']))
+  }
+  if(gear&&kind===2)html+=line(select('Proteção',['Leve','Pesada','Escudo'],145,armorType(item)))
+  if(gear&&kind<4)html+='<section class="improvements"></section>'
+  if(gear&&(kind===3||linkedGear.includes(item.name)))html+=line(select('Perícia vinculada',['Nenhuma',...skills.filter(s=>item.name==='Manual Operacional'||(s!=='Luta'&&s!=='Pontaria'))],200))
   if(gear)html+='<details class="gearAdjust" '+(adjustmentSuffixes.some(s=>fields['Ajuste'+s])?'open':'')+'><summary>Ajustes adicionais ao equipar</summary>'+
     '<small>Use valores positivos para bônus e negativos para penalidades. Ataque e dano afetam '+(weapon?'apenas esta arma':'todos os ataques')+'.</small>'+
     adjustmentSuffixes.map(s=>line(select('Ajuste'+s,['Nenhum','Defesa','Bloqueio','Esquiva','PV','Sanidade','PE','Deslocamento','PE por turno','Ataque','Dano',...skills],200),field('Valor'+s,'0',95,'number'))).join('')+'</details>'
@@ -193,7 +209,8 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
   modal.querySelector<HTMLButtonElement>('.editFoot button')!.onclick=()=>modal.close()
   save.onclick=()=>form.requestSubmit()
   const input=(k:string)=>form.elements.namedItem(k) as HTMLInputElement
-  const readAbility=page===0?abilityFields(form.querySelector('.abilityFields')!,item):undefined
+  const readAbility=page===0?abilityFields(form.querySelector('.abilityFields')!,item,elements):undefined
+  const readMods=gear&&kind<4?improvements(form,item,data):undefined
   for(const [k,min,max,step] of [...adjustmentSuffixes.map(s=>['Valor'+s,-999,999,1] as const),['Defesa*',-999,999,1],['Espaços*',0,999,.1],['Quantidade',1,999,1],['Crítico*',1,20,1],['Multiplicador*',1,100,1]] as const){
     if(input(k))Object.assign(input(k),{min,max,step,required:true})
   }
@@ -261,6 +278,10 @@ export function editRecord(page:number,kind:number,original:Entry|undefined,comm
     }
     for(const s of adjustmentSuffixes)if(values['Ajuste'+s]==='Nenhum'){delete values['Ajuste'+s];delete values['Valor'+s]}
     item.fields=readAbility?readAbility(values):values
+    if(readMods){
+      try{item.extras=readMods()}catch(err){error.textContent=(err as Error).message;return}
+      item.modes=item.modes?.filter(key=>modesFor(item).some(([k])=>key===k))
+    }
     if(extra)item.extras=Array.from(form.querySelectorAll<HTMLInputElement>('.extraList input'),el=>el.value.trim()).filter(Boolean)
     if(weapon||attack){
       try{
@@ -282,6 +303,7 @@ function card(e:Entry,i:number,page:number,open:boolean,data:Records){
   return `<div class="record" data-index="${i}"><details ${open?'open':''}>
     <summary>${summary(e,page,data)}</summary>
     ${page===2&&conditionLabel(e)?`<label class="condition"><input data-key="activeEffect" type="checkbox" ${e.equipped?'':'disabled'} ${e.activeEffect?'checked':''}> ${clean(conditionLabel(e)!)}</label>`:''}
+    ${page===2?itemControls(e):''}
     <div class="readRecord">${detailView(e,page,data)}
     <div class="recordActions">${e.autoPath?'<small>Automático · Trilha</small>':button('remove','Remover','danger')}${weapon?button('roll0',icon('dice')+' Dano'):''}${e.bookEntry&&canEditBook(e.bookEntry)?button('sourceEdit','Editar no livro','editLink'):''}${e.autoPath?'':button('edit',e.bookEntry?'Editar na ficha':'Editar','editLink')}</div></div>
     </details><div class="variants">${rolls(e,page)}</div>
@@ -331,7 +353,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       root.querySelectorAll<HTMLElement>('.record summary').forEach((el,i)=>{
         el.querySelector('.trailCategory')?.remove()
         const category=trail.category(list[i])
-        if(category!==list[i].category)el.insertAdjacentHTML('beforeend','<small class="trailCategory">Categoria efetiva '+categories[category]+'</small>')
+        if(category!==itemCategory(list[i])||category>4||list[i].kind===0&&category!==list[i].category)el.insertAdjacentHTML('beforeend','<small class="trailCategory">Categoria efetiva '+(categories[category]??(category+' · acima de IV'))+'</small>')
       })
       const rank=find<HTMLSelectElement>('[data-key=rank]')
       rank.options[0].textContent=a.rank?'Automática':grade.name
@@ -375,8 +397,21 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       const previous=page===2?base(a):null
       if(row){
         const item=list[Number(row.dataset.index)]
+        if(key==='mode'){
+          const modes=new Set(item.modes)
+          if(el.checked)modes.add(el.value)
+          else modes.delete(el.value)
+          item.modes=[...modes]
+        }
+        if(key==='recentDamage')item.recentDamage=Math.min(9999,Math.max(0,Math.trunc(Number(el.value))))
         if(key==='equipped'){
           item.equipped=el.checked
+          const usage=row.querySelector<HTMLFieldSetElement>('.modUsage')
+          if(usage)usage.disabled=!item.equipped
+          if(!item.equipped){
+            item.modes=[];item.recentDamage=0
+            usage?.querySelectorAll<HTMLInputElement>('input').forEach(c=>{if(c.type==='checkbox')c.checked=false;else c.value='0'})
+          }
           const toggle=row.querySelector<HTMLInputElement>('[data-key=activeEffect]')
           if(toggle){
             toggle.disabled=!item.equipped
@@ -403,6 +438,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
       const op=b.dataset.op!
       const n=Number(op.match(/\d+$/)?.[0])
       const index=Number(b.closest<HTMLElement>('.record')?.dataset.index)
+      if(op==='effect')return roll(b.dataset.roll!)
       if(op==='sourceEdit'){
         void import('../books/admin.ts').then(m=>m.editSource(list[index].bookEntry!)).catch(err=>notify(String(err)))
       }else if(op==='catalog'){
@@ -466,7 +502,7 @@ export function mountPanels(a:Sheet,onChange:()=>void,roll:(formula:string)=>voi
           render(original?index:-1)
           onChange()
           return ''
-        })
+        },data)
       }else if(op==='remove'){
         const item=list[index]
         const power=page===0&&elementOf(item)
@@ -504,11 +540,11 @@ function preview(e:Entry,page:number){
   if(page!==2)return clean(e.name)
   const parts=e.description.split('\n\n')[0].split(' · ')
   const style=parts[0].startsWith('Armas ')?parts.shift():''
-  const stats=['Categoria: '+categories[e.category]]
+  const stats=['Categoria: '+(categories[itemCategory(e)]??itemCategory(e))]
   if(protection(e))stats.unshift('Defesa: '+protection(e))
   if(e.kind===0)stats.push('Dano: '+e.rolls[0]+(parts.find(p=>p.startsWith('Dano alternativo: '))?.replace('Dano alternativo: ',' /')||''),'Crítico: '+e.critical)
   if(style)stats.push(...parts.filter(p=>/^(Alcance|Tipo):/.test(p)))
-  stats.push('Espaços: '+e.spaces)
+  stats.push('Espaços: '+spaces(e))
   if(style)stats.push(...parts.filter(p=>p.startsWith('Munição:')))
   return clean(e.name)+(fromHorror(e)?'<span class="powerTag">Sobrevivendo ao Horror</span>':'')+' <small>'+clean(style||'')+'</small><div class="specs">'+stats.map(s=>{
     const i=s.indexOf(':')+1
@@ -597,9 +633,16 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
   const feedback=modal.querySelector('.feedback')!
   let personal=0,group=0,sub=0,source=0,statusFilter=0
   const data=library[0].records
+  const elements=availableElements(data)
   const sections=[...elements,'Outros']
+  const expanded=!!data.rules?.newElements
+  const sourcesList=expanded&&page===1?[...bookNames,'Novos Elementos']:bookNames
+  const filterGroups=expanded&&page===1?[...groups[1],...elements.slice(4)]:groups[page]
+  const ritualMatches=(e:Entry)=> (!group||e.fields?.Elemento===filterGroups[group]||
+    e.description.startsWith(filterGroups[group]+' · ')||group<groups[1].length&&matches(e,1,group,0))&&
+    (!sub||e.fields?.Círculo===String(sub)||e.description.includes(sub+'º Círculo'))
   const paranormal=()=>page===0&&!personal&&group===4
-  const bookLabel=(e:Entry)=>!personal&&page===0&&fromHorror(e)?'<span class="powerTag">Sobrevivendo ao Horror</span>':''
+  const bookLabel=(e:Entry)=>unionPowers.includes(e)||unionRituals.includes(e)?'<span class="powerTag">Novos Elementos · opcional</span>':!personal&&page===0&&fromHorror(e)?'<span class="powerTag">Sobrevivendo ao Horror</span>':''
   function powerRow(e:Entry,i:number,expanded=false){
     const {element,count,active,canUpgrade}=powerStatus(data,e)
     const disabled=!!(element&&count&&!canUpgrade)
@@ -621,19 +664,26 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
   let visible:Entry[]=[]
   function draw(){
     const q=fold(input.value.trim())
-    const templates=personal===2||(!personal&&page===1&&source===bookNames.length)
-    visible=(templates?[...custom,...catalogs[page].filter(e=>page===1&&e.description.startsWith('Personalizado'))]:personal?saved:catalogs[page]).filter(e=>{
+    const templates=personal===2||(!personal&&page===1&&source===sourcesList.length)
+    const mixed=expanded&&page===1&&source===bookNames.length
+    const pool=mixed?[...unionRituals,...custom.filter(e=>isUnion(e.fields?.Elemento))]:
+      expanded&&paranormal()&&source===0?[...catalogs[0],...unionPowers,...custom.filter(e=>isUnion(elementOf(e)))]:catalogs[page]
+    visible=(templates?[...custom,...catalogs[page].filter(e=>page===1&&e.description.startsWith('Personalizado'))]:personal?saved:pool).filter(e=>{
+      if(!expanded&&page!==2&&(isUnion(e.fields?.Elemento)||isUnion(elementOf(e))||page===1&&isUnion(e.description.split(' · ')[0])))return false
       if(templates){
         if(page===0&&group&&e.fields?.Categoria!==abilityKinds[group-1])return false
         if(page===2&&e.kind!==group)return false
-        if(page===1&&group&&e.fields?.Elemento!==groups[1][group]&&!matches(e,page,group,0))return false
+        if(page===1&&!ritualMatches(e))return false
         return fold(e.name+' '+e.description+' '+Object.values(e.fields??{}).join(' ')).includes(q)
       }
       if(personal&&page===2&&e.kind!==group)return false
       if(!personal){
         const book=bookMeta.get(e)?.book??Number(fromHorror(e))
-        if(page===1?source!==book||e.description.startsWith('Personalizado'):source>0&&source-1!==book)return false
-        if(!matches(e,page,group,sub))return false
+        if(page===1){
+          if(!mixed&&(source!==book||e.description.startsWith('Personalizado'))||!ritualMatches(e))return false
+        }else if(!(paranormal()&&isUnion(elementOf(e))&&(unionPowers.includes(e)||custom.includes(e)))){
+          if(source>0&&source-1!==book||!matches(e,page,group,sub))return false
+        }
       }
       return fold(e.name+' '+Object.values(e.fields??{}).join(' ')+' '+description(e,page)).includes(q)
     }).sort(byName)
@@ -642,7 +692,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
       visible.forEach((e,i)=>{
         const {element,count,canUpgrade}=powerStatus(data,e)
         const section=sections.indexOf(element??'Outros')
-        if(sub&&section!==sub-1)return
+        if(section<0||sub&&section!==sub-1)return
         if(statusFilter===1&&!count||statusFilter===2&&!(data.rules?.trueAffinity?powerStatus(data,e).active:canUpgrade))return
         rows[section].push(powerRow(e,i))
       })
@@ -660,9 +710,9 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
     const bar=(name:string,options:string[],selected:number)=>`<div class="${name}">${options.map((v,i)=>`<button data-filter="${name}" data-value="${i}" aria-pressed="${i===selected}">${clean(v)}</button>`).join('')}</div>`
     const chips=paranormal()?['Todos',...sections]:page===0?(group===3?null:paths[group]):
       page===2?null:
-      page===1&&source!==bookNames.length?['Todos','1º Círculo','2º Círculo','3º Círculo','4º Círculo']:null
-    filters.innerHTML=(!personal?bar('sources',page===1?[...bookNames,'Personalizados']:['Todos',...bookNames],source):'')+
-      bar('segments',page===1?[title,mine]:[title,mine,'Personalizados'],personal)+(!personal||page===2?bar('groups',groups[page],group):'')+
+      page===1&&source!==sourcesList.length?['Todos','1º Círculo','2º Círculo','3º Círculo','4º Círculo']:null
+    filters.innerHTML=(!personal?bar('sources',page===1?[...sourcesList,'Personalizados']:['Todos',...sourcesList],source):'')+
+      bar('segments',page===1?[title,mine]:[title,mine,'Personalizados'],personal)+(!personal||page===2?bar('groups',filterGroups,group):'')+
       (personal===2&&page===0?bar('groups',['Todas',...abilityKinds],group):'')+
       (!personal&&chips?bar('chips',chips,sub):'')+
       (paranormal()?`<div class="powerTools"><span>Afinidade · ${clean(data.affinity||'Nenhuma')}</span>
@@ -671,7 +721,7 @@ function openCatalog(page:number,library:Sheet[],add:(e:Entry)=>string){
     if(sources&&page===1){
       const note=document.createElement('div')
       note.className='sourceNote'
-      note.textContent=bookNames[source]?'Rituais · '+bookNames[source]:'Rituais personalizados'
+      note.textContent=sourcesList[source]?'Rituais · '+sourcesList[source]:'Rituais personalizados'
       sources.append(note)
     }
     feedback.textContent=''

@@ -1,6 +1,7 @@
 import {skills,type Sheet} from '../agents/model.ts'
 import {elements,records,totals,type Entry,type Records} from '../agents/records.ts'
 import {unlockedPowers} from './trails.ts'
+import {itemCategory,hasMod,enabled} from './modifications.ts'
 
 export function trailEffects(a:Sheet){
   const data:Records=a.records??records()
@@ -14,7 +15,7 @@ export function trailEffects(a:Sheet){
   let pv=0,pe=0,block=0,defense=0
   const favorite=has('A Favorita')?picks.favorite:''
   const reduction=has('Máquina de Matar')?3:has('Técnica Secreta')?2:1
-  const category=(e:Entry)=>Math.max(0,e.category-(e.kind===0&&favorite===e.name?reduction:e.kind===3&&has('Remendão')?1:0))
+  const category=(e:Entry)=>Math.max(0,itemCategory(e)-(e.kind===0&&favorite===e.name?reduction:e.kind===3&&has('Remendão')?1:0))
   const train=(i:number,extra=2)=>{
     if(i>=0)bonuses[i]+=a.skills[i].training?extra:5
   }
@@ -59,14 +60,23 @@ export function trailEffects(a:Sheet){
   if(dt)notes.push('DT de rituais +5')
   if(has('Presença Poderosa'))notes.push('Conjuração · '+(a.turn+stats[3])+' PE/turno')
   const final=has('Ser Aterrorizante'),third=has('Ser Assustador'),second=has('Ser Macabro')
-  const element=has('Ser Amaldiçoado')&&(final||picks.rite==='Sim')?(data.affinity||picks.element):''
+  const element=has('Ser Amaldiçoado')&&(final||picks.rite==='Sim')?(elements.some(v=>v===data.affinity)?data.affinity:picks.element):''
   if(has('Ser Amaldiçoado'))train(17)
   if(third)stats[3]--
   if(final&&element){
     const i=elements.indexOf(element as typeof elements[number])
     if(i>=0){stats[[1,1,2,3][i]]--;stats[[2,0,1,4][i]]++}
   }
+  const accessories=data.lists[2].filter(e=>e.equipped&&e.kind===3&&!(final&&element==='Energia'))
+  const boost=(name:string,day=false)=>Number(accessories.some(e=>hasMod(e,name)&&(!day||enabled(e,'Dia'))))
+  stats[0]+=boost('Destreza')
+  stats[1]+=boost('Pujança')
+  stats[2]+=boost('Sagacidade')
+  stats[4]+=boost('Disposição')
+  pv+=15*boost('Vitalidade',true)
+  pe+=5*boost('Esforço Adicional',true)
   let effort=stats[3]
+  stats[3]+=boost('Carisma')
   if(element){
     const rd=final?20:third?15:second?10:5
     const monster=(types:string,penalties:number[],key:number)=>{
@@ -93,6 +103,8 @@ export function trailEffects(a:Sheet){
     }
     if(element==='Sangue')monster('Balístico Sangue',[5,13],1)
   }
+  const potency=boost('Potência')
+  if(potency)notes.push('DT de habilidades, poderes e rituais +1')
   const adjustments=new Map<string,number>()
   for(const power of powers)for(const suffix of ['',' 2',' 3',' 4']){
     const key=power.fields?.['Ajuste'+suffix],n=Number(power.fields?.['Valor'+suffix])
@@ -105,5 +117,5 @@ export function trailEffects(a:Sheet){
   if(pe)notes.push('PE +'+pe)
   dice.forEach((n,i)=>{if(n)notes.push(skills[i]+' '+(n>0?'+':'')+n+'d20')})
   const sneak=has('Ataque Furtivo')&&picks.sneak==='Sim'?[2,8,13,20].filter(n=>level>=n).length:0
-  return {has,stats,attr,effort,bonuses,tests,dice,pv,pe,block,defense,resist,dt,notes,adjustments,inventory,category,favorite,element,final,third,picks,prey,sneak}
+  return {has,stats,attr,effort,bonuses,tests,dice,pv,pe,block,defense,resist,dt:dt+potency,notes,adjustments,inventory,category,favorite,element,final,third,picks,prey,sneak}
 }

@@ -4,6 +4,27 @@
 :root[data-affinity="Energia"]{--accent:#8732d7;--accent-text:#ce98ff;--violet:#ad5bff;--tint:#31203e;--san:#8a2be2}
 :root[data-affinity="Sangue"]{--accent:#c52832;--accent-text:#ff8589;--violet:#ee4751;--tint:#40191b;--san:#bf1d29}
 :root[data-affinity="Morte"]{--accent:#000;--accent-text:#eee;--violet:#aaa;--tint:#040404;--san:#000}
+:root[data-affinity="Sacrilégio"]{--accent:#ae205e;--accent-text:#ff94c2;--violet:#ee5799;--tint:#42162f}
+:root[data-affinity="Assombração"]{--accent:#484196;--accent-text:#c6bdff;--violet:#988afa;--tint:#262041}
+:root[data-affinity="Transmissão"]{--accent:#006c77;--accent-text:#73edf8;--violet:#35ccd9;--tint:#11383d}
+:root[data-affinity="Intenção"]{--accent:#aa4514;--accent-text:#ffc387;--violet:#ef9454;--tint:#462311}
+:root[data-affinity="Tinta"]{--accent:#791832;--accent-text:#ff96aa;--violet:#db5570;--tint:#38101e}
+:root[data-affinity="Sintropia"]{--accent:#58671b;--accent-text:#dcec93;--violet:#baca6c;--tint:#293015}
+.improvements,.modUsage{background:#151515;border:1px solid #383838;padding:14px;border-radius:5px;margin:16px 0;min-width:0}
+.improvements .row,.modChoose{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.modChoose{margin-top:12px}
+.modChoose select{min-width:0;flex:1 1 170px}
+.improvements output,.modUsage legend,.modRows b{color:var(--accent-text)}
+.modRows>div{background:#232323;padding:10px 12px;border-radius:4px;margin-top:10px;overflow-wrap:anywhere}
+.modRows .row button{font-size:20px;padding:1px 6px}
+.modRows label,.modRows small,.modUsage small,.improvements p{display:block;color:#ccc;font-size:13px;line-height:1.5;margin:6px 0 0}
+.modRows label{max-width:320px}
+.modRows [role=alert]{color:#ff9595}
+.modUsage:disabled{opacity:.6}
+.modUsage label.condition{display:flex;align-items:center;gap:8px;margin:8px 0}
+.modUsage input[type=number]{width:70px}
+.modUsage button{padding:6px;border:1px solid var(--accent);margin:3px}
+
 :root{--card:#1e1e1e;--line:#363636;background:#121212;color:white;font-family:"Segoe UI",Arial,sans-serif}
 body{background:#121212}
 body:has(dialog[open]){overflow:hidden}

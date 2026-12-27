@@ -1,11 +1,11 @@
 import {classes,hiddenRoles} from '../../shared/agents/model.ts'
-import {elements,type Entry} from '../../shared/agents/records.ts'
+import {type Entry} from '../../shared/agents/records.ts'
 import {origins} from '../../shared/books/origins.ts'
 import {trailsFor} from '../../shared/rules/trails.ts'
 
 export const abilityKinds=['Poder de classe','Poder de trilha','Poder paranormal','Poder de origem']
 
-export function abilityFields(host:HTMLElement,item:Entry){
+export function abilityFields(host:HTMLElement,item:Entry,elements:readonly string[]){
   const saved=item.fields??{}
   function select(name:string,options:string[],width:number,empty?:string){
     const label=document.createElement('label')
@@ -24,7 +24,7 @@ export function abilityFields(host:HTMLElement,item:Entry){
   const roles=classes.filter(c=>!hiddenRoles.has(c)&&c!=='Mundano')
   if(saved.Classe)roles.push(saved.Classe)
   const role=select('Classe',['Geral',...roles],165)
-  const element=select('Elemento',[...elements,'Medo'],148)
+  const element=select('Elemento',[...elements,'Medo',...saved.Elemento?[saved.Elemento]:[]],148)
   function lookup(key:string){
     const label=document.createElement('label')
     label.style.width='202px'

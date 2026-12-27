@@ -7,7 +7,7 @@ import {clean} from '../agents/wizard.ts'
 import {popup} from '../agents/panels.ts'
 import {groups,paths} from '../../shared/books/catalog.ts'
 import {classes,skills} from '../../shared/agents/model.ts'
-import {entry,kinds,elements,records,validRecords} from '../../shared/agents/records.ts'
+import {entry,kinds,allElements as elements,unions,records,validRecords} from '../../shared/agents/records.ts'
 import {bookNames} from '../../shared/agents/creation.ts'
 
 const types=['Habilidades','Rituais','Itens','Origens','Classes','Trilhas']
@@ -157,7 +157,7 @@ export function adminPanel(owner:string|null=null,source?:BookRow){
       })
     }
     if(page===1){
-      const els=groups[1].slice(1)
+      const els=[...groups[1].slice(1),...Object.keys(unions)]
       const el=select('Elemento',els,Math.max(0,els.findIndex(x=>d.description.includes(x))))
       const circle=select('Círculo',['1º','2º','3º','4º'],Number(d.description.match(/(\d)º/)?.[1]??1)-1)
       read.push(()=>{if(!row||!d.description.includes(els[el.selectedIndex])||!d.description.includes((circle.selectedIndex+1)+'º'))d.description=els[el.selectedIndex]+' · '+(circle.selectedIndex+1)+'º Círculo'})

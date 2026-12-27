@@ -32,7 +32,7 @@ export function trailOptions(a:Sheet,host:HTMLElement,change:(key:string,v:strin
   if(has('A Força do Saber'))choice('intellect','Usar INT em',skills)
   if(has('Mente Sã'))toggle('paranormal','Resistindo ao paranormal')
   if(has('Ser Amaldiçoado')){
-    if(!a.records.affinity)choice('element','Elemento',elements)
+    if(!elements.some(v=>v===a.records.affinity))choice('element','Elemento',elements)
     if(!has('Ser Aterrorizante'))toggle('rite','Etapa ritualística feita')
     if(has('Ser Macabro')){
       toggle('effort','PE pelo elemento')
